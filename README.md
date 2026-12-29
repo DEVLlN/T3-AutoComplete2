@@ -34,4 +34,6 @@ Each accepted send starts a normal provider turn. If the provider offers no sugg
 
 The builder adds AutoCompleT3² to a copy of your frontend. It requires T3’s native composer, suggestion and Send controls. Custom builds must be self-contained, with `index.html` at the root and no symlinks.
 
-Builds verified with T3 Nightly `0.1.19-nightly.20261227.6898` and T3DotCode `v1.8.0` for that version. After updating either one, build from the updated original into a new folder and select it in T3.
+Fixed turns and Unlimited were tested in T3 Nightly `0.1.16-nightly.20261211.6081` with Codex running GPT-6.3 Astra. The builder was also verified with T3 Nightly `0.1.19-nightly.20261227.6898` and T3DotCode `v1.8.0` for that version.
+
+After updating T3 or your custom frontend, build from the updated original into a new folder and select it in T3.

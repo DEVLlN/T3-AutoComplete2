@@ -24,9 +24,12 @@ Save your drafts. In **View → Use Custom Frontend…**, select the folder prin
 
 ## Auto-send
 
+![Auto-send settings above the T3 composer, opened from the repeat icon beside the paperclip](assets/composer.png)
+
 1. Enable **Settings → Threads → Suggest next prompt** in the environment you use.
-2. In an existing thread, select **Fixed turns** and enter a positive whole number, or select **Unlimited**.
-3. Click **Start auto-send**. A suggestion already visible in the empty composer can send immediately. Click **Stop auto-send** to end the session.
+2. In an existing thread, click the repeat icon beside the paperclip. Set the turn count or select **∞** for Unlimited.
+3. Click **Start auto-send**. A suggestion already visible in the empty composer can send immediately.
+4. The stop button shows the remaining turns or **∞**. Click it to stop.
 
 Each accepted send starts a normal provider turn. If the provider offers no suggestion, auto-send waits. A draft or attached context blocks automatic sending. Switching threads or reloading ends the session.
 

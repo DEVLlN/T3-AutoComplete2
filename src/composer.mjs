@@ -37,25 +37,56 @@ export function mountComposer(slot) {
   const scope = form?.dataset.autocomplet3Thread;
   if (!scope) return;
 
-  const doc = slot.ownerDocument;
-  const mode = doc.createElement('select');
-  const count = doc.createElement('input');
-  const toggle = doc.createElement('button');
-  const status = doc.createElement('span');
+  slot.className = 'autocomplet3-controls';
+  slot.innerHTML = `
+    <button type="button" class="ac-trigger">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="m16 2 4 4-4 4M4 11V10a4 4 0 0 1 4-4h12M8 22l-4-4 4-4m12-1v1a4 4 0 0 1-4 4H4"/>
+      </svg>
+      <span role="status"></span>
+    </button>
+    <div popover="auto" role="dialog" aria-label="Auto-send suggestions" class="ac-panel">
+      <div class="ac-options">
+        <span>Turns</span>
+        <div class="ac-stepper">
+          <button type="button" aria-label="Fewer turns">−</button>
+          <input type="number" min="1" max="${Number.MAX_SAFE_INTEGER}" value="3" required
+                 aria-label="Auto-send turn count" form="autocomplet3-detached-controls">
+          <button type="button" aria-label="More turns">+</button>
+        </div>
+        <button type="button" class="ac-unlimited" aria-label="Unlimited" title="Unlimited" aria-pressed="false">∞</button>
+      </div>
+      <button type="button" class="ac-start">Start auto-send</button>
+    </div>`;
+  const trigger = slot.querySelector('.ac-trigger');
+  const status = trigger.querySelector('span');
+  const panel = slot.querySelector('[popover]');
+  const label = panel.querySelector('span');
+  const stepper = panel.querySelector('.ac-stepper');
+  const [less, more] = stepper.querySelectorAll('button');
+  const count = stepper.querySelector('input');
+  const unlimited = panel.querySelector('.ac-unlimited');
+  const start = panel.querySelector('.ac-start');
   const observer = new MutationObserver(advance);
   let remaining = 0;
   let lastAttempt;
   let pending;
 
-  function updateControls() {
-    const running = remaining > 0;
-    mode.disabled = running;
-    count.disabled = running;
-    count.hidden = mode.value === 'unlimited';
-    toggle.disabled = !running && !count.hidden && !count.validity.valid;
-    toggle.textContent = running ? 'Stop auto-send' : 'Start auto-send';
-    toggle.setAttribute('aria-pressed', String(running));
-    status.textContent = running && Number.isFinite(remaining) ? `${remaining} left` : '';
+  function updateTrigger() {
+    const limit = remaining === Infinity ? 'unlimited' : `${remaining} left`;
+    const description = remaining ? `Stop auto-send (${limit})` : 'Auto-send suggestions';
+    trigger.title = description;
+    trigger.setAttribute('aria-label', description);
+    trigger.setAttribute('aria-pressed', String(remaining > 0));
+    trigger.setAttribute('aria-haspopup', remaining ? 'false' : 'dialog');
+    status.textContent = remaining === Infinity ? '∞' : remaining || '';
+  }
+
+  function updateOptions() {
+    less.disabled = !count.validity.valid || count.valueAsNumber <= 1;
+    more.disabled = !count.validity.valid || count.valueAsNumber >= Number.MAX_SAFE_INTEGER;
+    start.disabled = !stepper.hidden && !count.validity.valid;
   }
 
   function cancelPending() {
@@ -69,7 +100,7 @@ export function mountComposer(slot) {
     if (activeThreads.get(scope) === stop) activeThreads.delete(scope);
     cancelPending();
     remaining = 0;
-    updateControls();
+    updateTrigger();
   }
 
   function advance() {
@@ -96,7 +127,7 @@ export function mountComposer(slot) {
         sending.delete(form);
         remaining -= 1;
         if (remaining === 0) stop();
-        else updateControls();
+        else updateTrigger();
       });
       try {
         submit.click();
@@ -120,36 +151,42 @@ export function mountComposer(slot) {
     if (suggestion.readDraft() !== suggestion.text) cancelPending();
   }
 
-  slot.className = 'autocomplet3-controls';
-  slot.title = 'AutoCompleT3²';
-  mode.setAttribute('aria-label', 'Auto-send limit');
-  mode.append(new Option('Fixed turns', 'fixed'), new Option('Unlimited', 'unlimited'));
-  count.type = 'number';
-  count.min = '1';
-  count.max = String(Number.MAX_SAFE_INTEGER);
-  count.value = '3';
-  count.required = true;
-  count.setAttribute('aria-label', 'Auto-send turn count');
-  // Keep validation of the turn count independent of T3's message form.
-  count.setAttribute('form', 'autocomplet3-detached-controls');
+  trigger.popoverTargetElement = panel;
+  trigger.onclick = event => {
+    if (!remaining) return;
+    event.preventDefault();
+    stop();
+  };
+  panel.ontoggle = () => {
+    if (!panel.matches(':popover-open') || !trigger.matches(':focus-visible')) return;
+    if (stepper.hidden) return unlimited.focus();
+    count.focus({ preventScroll: true });
+    count.select();
+  };
   slot.onkeydown = event => {
     event.stopPropagation();
     if (event.key === 'Enter' && event.target === count) {
       event.preventDefault();
-      if (!event.repeat && !event.isComposing) toggle.click();
+      if (!event.repeat && !event.isComposing) start.click();
     }
   };
-  toggle.type = 'button';
-  status.setAttribute('role', 'status');
-  mode.onchange = updateControls;
-  count.oninput = updateControls;
-  toggle.onclick = () => {
-    if (remaining) return stop();
-    if (!count.hidden && !count.validity.valid) return;
+  count.oninput = updateOptions;
+  less.onclick = () => { count.stepDown(); updateOptions(); };
+  more.onclick = () => { count.stepUp(); updateOptions(); };
+  unlimited.onclick = () => {
+    stepper.hidden = !stepper.hidden;
+    unlimited.setAttribute('aria-pressed', String(stepper.hidden));
+    label.textContent = stepper.hidden ? 'Unlimited' : 'Turns';
+    updateOptions();
+  };
+  start.onclick = () => {
+    if (!stepper.hidden && !count.validity.valid) return;
+    panel.hidePopover();
+    trigger.focus({ preventScroll: true });
     activeThreads.get(scope)?.();
     activeThreads.set(scope, stop);
-    remaining = mode.value === 'unlimited' ? Infinity : count.valueAsNumber;
-    updateControls();
+    remaining = stepper.hidden ? Infinity : count.valueAsNumber;
+    updateTrigger();
     observer.observe(form, {
       subtree: true,
       childList: true,
@@ -160,9 +197,8 @@ export function mountComposer(slot) {
     });
     advance();
   };
-  slot.replaceChildren(mode, count, toggle, status);
-  slot.hidden = false;
-  updateControls();
+  updateOptions();
+  updateTrigger();
   form.addEventListener('beforeinput', cancelPending, true);
   form.addEventListener('drop', cancelPending, true);
   form.addEventListener('paste', cancelPending, true);

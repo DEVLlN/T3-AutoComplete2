@@ -61,7 +61,6 @@ function patchComposer(source, moduleFile) {
   // Draft routes already have an ID, but sending the first message replaces that route.
   const scope = `(${canOperate}&&${routeKind}!=="draft"&&${threadId}!=null&&${activeThread}?.id===${threadId}?JSON.stringify([${environmentId},${threadId}]):null)`;
   const runId = `(${suggestionText}!=null&&!${pendingAttachments}?${activeThread}?.latestRun?.runId:void 0)`;
-  const slotElement = `${scope}&&(0,${jsx}.jsx)("div",{ref:__autoCompleT3Mount},${scope})`;
   let changed = '';
   if (prefix === '?(') {
     const body = source.slice(form.index + form[0].length);
@@ -71,8 +70,22 @@ function patchComposer(source, moduleFile) {
     changed = `||${cachedProps}?.["${thread}"]!==${scope}||${cachedProps}?.["${run}"]!==${runId}`;
   }
   const patchedForm = form[0].replace('children:[', () =>
-    `"${thread}":${scope},"${run}":${runId},children:[${slotElement},`);
+    `"${thread}":${scope},"${run}":${runId},children:[`);
   source = source.replace(form[0], () => changed + patchedForm);
+
+  // Keep the trigger next to Attach files. T3 memoizes the footer separately
+  // from the form, so a thread switch must invalidate both caches.
+  const footer = onlyMatch(source,
+    /\?\(([$\w]+)=[^;?]{1,140}\?null:\(0,[$\w]+\.jsxs\)\(`div`,\{"data-chat-composer-footer":`true`,[^;]*?children:\[([$\w]+)\?\(0,[$\w]+\.jsx\)\(`div`,\{className:`me-2`,children:\2\}\):null,/g,
+    'composer attachment control');
+  const footerCache = source.slice(footer.index + footer[0].length, form.index)
+    .match(/\):([$\w]+)=([$\w]+\[\d+\]);/);
+  if (footerCache?.[1] !== footer[1]) throw Error('Unsupported T3 footer cache.');
+  const slot = `${scope}&&(0,${jsx}.jsx)("div",{ref:__autoCompleT3Mount},${scope})`;
+  const footerProps = footer[0].replace('"data-chat-composer-footer":', () =>
+    `"${thread}":${scope},"data-chat-composer-footer":`);
+  source = source.replace(footer[0], () =>
+    `||${footerCache[2]}?.props?.["${thread}"]!==${scope}${footerProps}${slot},`);
 
   return `import {
     registerSuggestion as __autoCompleT3Suggestion,

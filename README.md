@@ -1,25 +1,37 @@
-<img src="assets/icon.svg" width="64" height="64" alt="">
+# ![AutoCompleT3²](assets/banner.png)
 
-# AutoCompleT3^2
+AutoCompleT3² accepts T3 Code’s **Tab** suggestion and sends it as your next message. Choose a turn limit or let it run until you stop it.
 
-Auto-send the suggested next prompt that T3 Code normally inserts when you press **Tab**. AutoCompleT3^2 builds on the bundled T3 frontend or a compatible custom frontend such as T3DotCode.
+## Install
 
-## Use it
+Use Node.js 22 or newer. From this repository, run one command with the path to your current frontend. The output folder must be new.
 
-1. In T3 settings, turn on **Suggest next prompt** for the environment and use a provider that supplies suggestions.
-2. In the thread composer, choose **Fixed turns** and enter a count, or choose **Unlimited**.
-3. Click **Start auto-send**. Click **Stop auto-send** to cancel. Fixed mode shows the remaining count.
-
-Auto-send starts off and runs in the selected composer. Changing threads or reloading clears the active session. Auto-send uses the normal T3 Send action only when the native suggestion can fill an empty composer. It skips drafts with other sendable content and attempts each run’s suggestion at most once. Unlimited mode can keep starting provider turns while that composer is open.
-
-## Build and install
-
-Use Node.js 22 or newer. Supply the original frontend build folder or the installed T3 desktop `app.asar`. Keep its adjacent `app.asar.unpacked` folder available if present.
+**Custom frontend** such as T3DotCode
 
 ```sh
-node build.mjs '/path/to/frontend-or-app.asar' '/path/to/new/AutoCompleT3-squared-Frontend'
+node build.mjs "/path/to/Frontend" ./dist
 ```
 
-In T3 Code, open **View → Use Custom Frontend…**, select the output folder, and choose **Trust and Use**. To switch back, select your original frontend folder or use **View → Restore Bundled Frontend**. [T3 custom frontend guide](https://github.com/pingdotgg/t3code/blob/main/docs/user/custom-frontends.md)
+**Bundled T3 Code** on macOS
 
-The builder copies the existing frontend, then adds the composer controls and connects them to the native Tab suggestion and Send button. It checks for the expected composer structure and stops if it has changed. Build a fresh copy after updating T3 or your base frontend. The current build supports T3 Nightly `0.1.19-nightly.20261227.6898` and T3DotCode `v1.8.0` built for that version.
+```sh
+node build.mjs "/Applications/T3 Code.app/Contents/Resources/app.asar" ./dist
+```
+
+Use your installed app’s name. On Windows and Linux, use the path to `resources/app.asar`. Keep `app.asar.unpacked` beside it.
+
+Save your drafts. In **View → Use Custom Frontend…**, select the folder printed by the command and choose **Trust and Use**. To switch back, select your original folder or choose **View → Restore Bundled Frontend**. [T3 custom frontend guide](https://github.com/pingdotgg/t3code/blob/main/docs/user/custom-frontends.md)
+
+## Auto-send
+
+1. Enable **Settings → Threads → Suggest next prompt** in the environment you use.
+2. In an existing thread, select **Fixed turns** and enter a positive whole number, or select **Unlimited**.
+3. Click **Start auto-send**. A suggestion already visible in the empty composer can send immediately. Click **Stop auto-send** to end the session.
+
+Each accepted send starts a normal provider turn. If the provider offers no suggestion, auto-send waits. A draft or attached context blocks automatic sending. Switching threads or reloading ends the session.
+
+## Compatibility
+
+The builder adds AutoCompleT3² to a copy of your frontend. It requires T3’s native composer, suggestion and Send controls. Custom builds must be self-contained, with `index.html` at the root and no symlinks.
+
+Builds verified with T3 Nightly `0.1.19-nightly.20261227.6898` and T3DotCode `v1.8.0` for that version. After updating either one, build from the updated original into a new folder and select it in T3.

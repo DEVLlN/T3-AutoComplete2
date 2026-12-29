@@ -1,10 +1,6 @@
-const formSelector = 'form[data-autocomplet3-thread]';
-const controlsSelector = '[data-autocomplet3-controls]';
-const suggestionSelector = '[data-autocomplet3-suggestion]';
-const sendSelector = 'button[type="submit"][data-autocomplet3-send="true"]';
 const suggestions = new WeakMap();
-const composers = new Map();
-let scheduled = false;
+const activeThreads = new Map();
+const sending = new WeakMap();
 
 export function registerSuggestion(text, readDraft) {
   return button => {
@@ -18,6 +14,11 @@ export function registerSuggestion(text, readDraft) {
   };
 }
 
+// Called from T3's didDispatch branch. Validation can reject an enabled button's click.
+export function recordDispatch(form) {
+  sending.get(form)?.();
+}
+
 function visible(element) {
   return element?.isConnected && element.getClientRects().length > 0 &&
     !element.closest('[hidden], [inert], [aria-hidden="true"]') &&
@@ -25,163 +26,152 @@ function visible(element) {
 }
 
 function ordinarySend(form) {
-  const buttons = [...form.querySelectorAll(sendSelector)].filter(button => button.form === form && visible(button));
+  const selector = 'button[type="submit"][data-autocomplet3-send="true"]';
+  const buttons = [...form.querySelectorAll(selector)].filter(button => button.form === form && visible(button));
   return buttons.length === 1 ? buttons[0] : null;
 }
 
-function resetPending(state) {
-  if (state.pending) clearTimeout(state.pending.timeout);
-  state.pending = null;
-}
+// React keys this slot by environment and thread, and calls its cleanup on unmount.
+export function mountComposer(slot) {
+  const form = slot?.closest('form');
+  const scope = form?.dataset.autocomplet3Thread;
+  if (!scope) return;
 
-function stop(state) {
-  resetPending(state);
-  state.remaining = 0;
-}
-
-function updateControls(state) {
-  const running = state.remaining > 0;
-  state.mode.disabled = running;
-  state.count.disabled = running;
-  state.count.hidden = state.mode.value === 'unlimited';
-  state.toggle.disabled = !running && !state.count.hidden && !state.count.checkValidity();
-  state.toggle.textContent = running ? 'Stop auto-send' : 'Start auto-send';
-  state.toggle.setAttribute('aria-pressed', String(running));
-  state.status.textContent = running && Number.isFinite(state.remaining) ? `${state.remaining} left` : '';
-}
-
-function mount(form, slot) {
-  const doc = form.ownerDocument;
-  const controls = doc.createElement('div');
+  const doc = slot.ownerDocument;
   const mode = doc.createElement('select');
   const count = doc.createElement('input');
   const toggle = doc.createElement('button');
   const status = doc.createElement('span');
-  const state = {
-    scope: form.dataset.autocomplet3Thread,
-    slot, controls, mode, count, toggle, status,
-    remaining: 0,
-    attempted: new Set(),
-    pending: null,
-  };
+  const observer = new MutationObserver(advance);
+  let remaining = 0;
+  let lastAttempt;
+  let pending;
 
-  controls.className = 'autocomplet3-controls';
-  controls.title = 'AutoCompleT3^2';
+  function updateControls() {
+    const running = remaining > 0;
+    mode.disabled = running;
+    count.disabled = running;
+    count.hidden = mode.value === 'unlimited';
+    toggle.disabled = !running && !count.hidden && !count.validity.valid;
+    toggle.textContent = running ? 'Stop auto-send' : 'Start auto-send';
+    toggle.setAttribute('aria-pressed', String(running));
+    status.textContent = running && Number.isFinite(remaining) ? `${remaining} left` : '';
+  }
+
+  function cancelPending() {
+    if (!pending) return;
+    clearTimeout(pending.timeout);
+    pending = undefined;
+  }
+
+  function stop() {
+    observer.disconnect();
+    if (activeThreads.get(scope) === stop) activeThreads.delete(scope);
+    cancelPending();
+    remaining = 0;
+    updateControls();
+  }
+
+  function advance() {
+    if (!remaining) return;
+    if (scope !== form.dataset.autocomplet3Thread || !visible(slot)) {
+      stop();
+      return;
+    }
+    // The build exposes a run only while T3 considers the suggestion eligible.
+    const run = form.dataset.autocomplet3Run;
+    if (pending && pending.run !== run) cancelPending();
+    if (!run) return;
+
+    const submit = ordinarySend(form);
+    if (pending) {
+      if (pending.readDraft() !== pending.text) {
+        cancelPending();
+        return;
+      }
+      if (!submit || submit.matches(':disabled,[aria-disabled="true"]')) return;
+
+      cancelPending();
+      sending.set(form, () => {
+        sending.delete(form);
+        remaining -= 1;
+        if (remaining === 0) stop();
+        else updateControls();
+      });
+      try {
+        submit.click();
+      } finally {
+        sending.delete(form);
+      }
+      return;
+    }
+
+    // An enabled Send with a blank draft means there's already content to send.
+    if (!submit?.disabled || run === lastAttempt) return;
+    const button = form.querySelector('button[data-autocomplet3-suggestion]');
+    const suggestion = suggestions.get(button);
+    if (!suggestion?.text.trim() || suggestion.readDraft() !== '' || !visible(button) ||
+        button.matches(':disabled,[aria-disabled="true"]')) return;
+
+    lastAttempt = run;
+    pending = { ...suggestion, run, timeout: setTimeout(cancelPending, 1500) };
+    button.click();
+    // Native Tab updates the draft ref synchronously. React enables Send on commit.
+    if (suggestion.readDraft() !== suggestion.text) cancelPending();
+  }
+
+  slot.className = 'autocomplet3-controls';
+  slot.title = 'AutoCompleT3²';
   mode.setAttribute('aria-label', 'Auto-send limit');
   mode.append(new Option('Fixed turns', 'fixed'), new Option('Unlimited', 'unlimited'));
   count.type = 'number';
   count.min = '1';
   count.max = String(Number.MAX_SAFE_INTEGER);
-  count.step = '1';
   count.value = '3';
   count.required = true;
   count.setAttribute('aria-label', 'Auto-send turn count');
-  // Keep the add-on input out of the native message form's validation and Enter handling.
+  // Keep validation of the turn count independent of T3's message form.
   count.setAttribute('form', 'autocomplet3-detached-controls');
-  controls.addEventListener('keydown', event => {
+  slot.onkeydown = event => {
     event.stopPropagation();
     if (event.key === 'Enter' && event.target === count) {
       event.preventDefault();
-      toggle.click();
+      if (!event.repeat && !event.isComposing) toggle.click();
     }
-  });
+  };
   toggle.type = 'button';
   status.setAttribute('role', 'status');
-  mode.addEventListener('change', () => updateControls(state));
-  count.addEventListener('input', () => updateControls(state));
-  toggle.addEventListener('click', () => {
-    if (state.remaining > 0) stop(state);
-    else if (state.scope === form.dataset.autocomplet3Thread) {
-      if (mode.value === 'unlimited') state.remaining = Infinity;
-      else if (count.checkValidity()) state.remaining = count.valueAsNumber;
-    }
-    updateControls(state);
-    schedule();
-  });
-  controls.append(mode, count, toggle, status);
-  slot.append(controls);
+  mode.onchange = updateControls;
+  count.oninput = updateControls;
+  toggle.onclick = () => {
+    if (remaining) return stop();
+    if (!count.hidden && !count.validity.valid) return;
+    activeThreads.get(scope)?.();
+    activeThreads.set(scope, stop);
+    remaining = mode.value === 'unlimited' ? Infinity : count.valueAsNumber;
+    updateControls();
+    observer.observe(form, {
+      subtree: true,
+      childList: true,
+      attributeFilter: [
+        'data-autocomplet3-thread', 'data-autocomplet3-run', 'data-autocomplet3-send',
+        'data-autocomplet3-suggestion', 'disabled', 'aria-disabled', 'hidden', 'inert', 'aria-hidden',
+      ],
+    });
+    advance();
+  };
+  slot.replaceChildren(mode, count, toggle, status);
   slot.hidden = false;
-  updateControls(state);
-  return state;
+  updateControls();
+  form.addEventListener('beforeinput', cancelPending, true);
+  form.addEventListener('drop', cancelPending, true);
+  form.addEventListener('paste', cancelPending, true);
+  return () => {
+    stop();
+    form.removeEventListener('beforeinput', cancelPending, true);
+    form.removeEventListener('drop', cancelPending, true);
+    form.removeEventListener('paste', cancelPending, true);
+    slot.onkeydown = null;
+    slot.replaceChildren();
+  };
 }
-
-function advance(form, state) {
-  const run = form.dataset.autocomplet3Run;
-  if (!run || state.remaining === 0 || !visible(form)) return;
-  const submit = ordinarySend(form);
-
-  if (state.pending) {
-    const { suggestion, run: pendingRun, accepted } = state.pending;
-    if (pendingRun !== run) {
-      resetPending(state);
-      return;
-    }
-    const draft = suggestion.readDraft();
-    if (!accepted && draft === '') return;
-    if (draft !== suggestion.text) {
-      resetPending(state);
-      return;
-    }
-    state.pending.accepted = true;
-    if (!submit || submit.matches(':disabled,[aria-disabled="true"]')) return;
-    resetPending(state);
-    state.remaining -= 1;
-    updateControls(state);
-    submit.click();
-    return;
-  }
-
-  // With a blank draft, an enabled Send control means T3 can send other content.
-  if (!submit?.disabled || state.attempted.has(run)) return;
-  const button = form.querySelector(suggestionSelector);
-  const suggestion = suggestions.get(button);
-  if (!visible(button) || button.matches(':disabled,[aria-disabled="true"]') ||
-      !suggestion?.text.trim() || suggestion.readDraft() !== '') return;
-
-  state.attempted.add(run);
-  const timeout = setTimeout(() => {
-    resetPending(state);
-  }, 1500);
-  state.pending = { suggestion, run, timeout, accepted: false };
-  button.click();
-  schedule();
-}
-
-function schedule() {
-  if (scheduled) return;
-  scheduled = true;
-  setTimeout(() => {
-    scheduled = false;
-    for (const [form, state] of composers) {
-      if (!form.isConnected || state.scope !== form.dataset.autocomplet3Thread || !form.contains(state.slot)) {
-        stop(state);
-        state.controls.remove();
-        state.slot.hidden = true;
-        composers.delete(form);
-      }
-    }
-    for (const form of document.querySelectorAll(formSelector)) {
-      const slot = form.querySelector(controlsSelector);
-      if (!slot) continue;
-      let state = composers.get(form);
-      if (!state) {
-        if (!visible(form)) continue;
-        state = mount(form, slot);
-        composers.set(form, state);
-      }
-      advance(form, state);
-    }
-  }, 0);
-}
-
-const observer = new MutationObserver(schedule);
-observer.observe(document.documentElement, {
-  subtree: true,
-  childList: true,
-  attributes: true,
-  attributeFilter: [
-    'data-autocomplet3-thread', 'data-autocomplet3-run', 'data-autocomplet3-send', 'data-autocomplet3-suggestion',
-    'disabled', 'aria-disabled', 'hidden', 'inert', 'aria-hidden',
-  ],
-});
-schedule();

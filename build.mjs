@@ -1,13 +1,11 @@
 import { closeSync, constants, openSync, readSync } from 'node:fs';
-import { copyFile, cp, lstat, mkdir, readFile, readdir, realpath, rename, rm, writeFile } from 'node:fs/promises';
+import { copyFile, cp, lstat, mkdir, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
-const identifier = '[$\\w]+';
-const slot = 'data-autocomplet3-controls';
 const thread = 'data-autocomplet3-thread';
 const run = 'data-autocomplet3-run';
 const send = 'data-autocomplet3-send';
-const moduleFile = 'autocomplet3-squared.mjs';
+const moduleFile = 'autocomplet3-squared.js';
 
 function onlyMatch(source, pattern, feature) {
   const matches = [...source.matchAll(pattern)];
@@ -16,39 +14,60 @@ function onlyMatch(source, pattern, feature) {
 }
 
 function patchComposer(source) {
-  const [, environmentId, threadId, activeThread] = onlyMatch(source, new RegExp(
-    `\\{composerDraftTarget:${identifier},environmentId:(${identifier}),canOperateThread:[^{}]+?activeThreadId:(${identifier}),activeThread:(${identifier}),activeThreadRuns:`, 'g',
-  ), 'thread binding');
+  const binding = onlyMatch(source,
+    /\{composerDraftTarget:[$\w]+,environmentId:([$\w]+),canOperateThread:[^{}]+?activeThreadId:([$\w]+),activeThread:([$\w]+),activeThreadRuns:/g,
+    'thread binding');
+  const [, environmentId, threadId, activeThread] = binding;
 
-  const suggestion = onlyMatch(source, new RegExp(
-    `("aria-label":${identifier}\\(\\{\\$_hash:\x60[^\x60]+\x60,\\$_tree:\x60Use suggested prompt\x60\\}\\),[^{}]*?onClick:${identifier}\\((${identifier}),(${identifier}),${identifier}\\),)`, 'g',
-  ), 'Tab suggestion');
-  const [, suggestionProps, suggestionText, promptRef] = suggestion;
-  source = source.replace(suggestionProps, () => `${suggestionProps}ref:__autoCompleT3Suggestion(${suggestionText},()=>${promptRef}.current),`);
+  const suggestion = onlyMatch(source,
+    /"aria-label":[$\w]+\(\{\$_hash:`[^`]+`,\$_tree:`Use suggested prompt`\}\),[^{}]*?onClick:[$\w]+\(([$\w]+),([$\w]+),[$\w]+\),/g,
+    'Tab suggestion');
+  const [suggestionProps, suggestionText, promptRef] = suggestion;
+  source = source.replace(suggestionProps, () =>
+    `${suggestionProps}ref:__autoCompleT3Suggestion(${suggestionText},()=>${promptRef}.current),`);
 
+  // Use the translated label from the same component to exclude queue, steer and resume.
   const label = onlyMatch(source, /\{\$_hash:`[^`]+`,\$_tree:`Submit message`\}/g, 'normal send label');
-  const sendComponent = source.slice(label.index - 1400, label.index + 6900);
-  const [, translate] = onlyMatch(sendComponent, new RegExp(
-    `(${identifier})\\(${identifier}\\?\\{\\$_hash:\x60[^\x60]+\x60,\\$_tree:\x60Resume thread\x60`, 'g',
-  ), 'send label translator');
-  const [sendProps, sendLabel] = onlyMatch(sendComponent.slice(1400), new RegExp(
-    `"aria-label":(${identifier}),"aria-busy":${identifier},children:\\[`, 'g',
-  ), 'normal send control');
-  const sendPosition = source.indexOf(sendProps, label.index);
-  source = source.slice(0, sendPosition) + `"${send}":${sendLabel}===${translate}(${label[0]})||void 0,` + source.slice(sendPosition);
+  const sendStart = source.lastIndexOf('function(', label.index);
+  const sendEnd = source.indexOf('function ', label.index);
+  if (sendStart < 0 || sendEnd < 0) throw Error('Could not locate the T3 send component.');
+  const [, translate] = onlyMatch(source.slice(sendStart, label.index),
+    /([$\w]+)\([$\w]+\?\{\$_hash:`[^`]+`,\$_tree:`Resume thread`/g, 'send label translator');
+  const control = onlyMatch(source.slice(label.index, sendEnd),
+    /"aria-label":([$\w]+),"aria-busy":[$\w]+,children:\[/g, 'normal send control');
+  const sendPosition = label.index + control.index;
+  const marker = `"${send}":${control[1]}===${translate}(${label[0]})||void 0,`;
+  source = source.slice(0, sendPosition) + marker + source.slice(sendPosition);
 
-  const form = onlyMatch(source, new RegExp(
-    `\\?\\((${identifier})=\\(0,(${identifier})\\.jsxs\\)\\(\x60form\x60,\\{([^{}]*?"data-chat-composer-form":\x60true\x60,[^{}]*?children:\\[)([^\\]]+)\\]\\}\\),([^:]{1,900})\\):\\1=(${identifier}\\[\\d+\\])`, 'g',
-  ), 'composer form');
-  const [, result, jsx, props, children, cacheWrites, cachedForm] = form;
+  const form = onlyMatch(source,
+    /\?\(([$\w]+)=\(0,([$\w]+)\.jsxs\)\(`form`,\{ref:([$\w]+),onSubmit:[^{}]*?"data-chat-composer-form":`true`,[^{}]*?children:\[[^\]]+\]\}\),[^:]{1,900}\):\1=([$\w]+\[\d+\])/g,
+    'composer form');
+  const [, , jsx, formRef, cachedForm] = form;
+  const dispatch = onlyMatch(source, /\.didDispatch\?\(/g, 'successful submission');
+  const composer = source.slice(binding.index, dispatch.index);
+  const [, pendingAttachments] = onlyMatch(composer, /\.hasSendableContent\|\|([$\w]+),/g, 'pending attachments');
+  const refs = composer.matchAll(/(?:let |,)([$\w]+)=\(0,[$\w]+\.useRef\)\(null\)/g);
+  if (dispatch.index > form.index || !Array.from(refs).some(([, name]) => name === formRef)) {
+    throw Error('Could not bind the native submission to this composer.');
+  }
+  source = source.replace(dispatch[0], () => `${dispatch[0]}__autoCompleT3Dispatch(${formRef}.current),`);
+
+  // T3 withholds the suggestion when the run changes or context is attached.
+  // Invalidate the compiled React memo when the scope or eligibility changes.
   const scope = `(${threadId}==null?null:JSON.stringify([${environmentId},${threadId}]))`;
-  const runId = `${activeThread}?.latestRun?.runId`;
-  const slotElement = `(0,${jsx}.jsx)("div",{"${slot}":"",hidden:true})`;
-  const formProps = props.replace('children:[', `"${thread}":${scope},"${run}":${runId},children:[${slotElement},`);
+  const runId = `(${suggestionText}!=null&&!${pendingAttachments}?${activeThread}?.latestRun?.runId:void 0)`;
+  const slotElement = `${scope}&&(0,${jsx}.jsx)("div",{ref:__autoCompleT3Mount},${scope})`;
   const cachedProps = `${cachedForm}?.props`;
-  source = source.replace(form[0], () => `||${cachedProps}?.["${thread}"]!==${scope}||${cachedProps}?.["${run}"]!==${runId}?(${result}=(0,${jsx}.jsxs)(\x60form\x60,{${formProps}${children}]}),${cacheWrites}):${result}=${cachedForm}`);
+  const changed = `||${cachedProps}?.["${thread}"]!==${scope}||${cachedProps}?.["${run}"]!==${runId}`;
+  const patchedForm = form[0].replace('children:[', () =>
+    `"${thread}":${scope},"${run}":${runId},children:[${slotElement},`);
+  source = source.replace(form[0], () => changed + patchedForm);
 
-  return `import {registerSuggestion as __autoCompleT3Suggestion} from "./${moduleFile}";\n${source}`;
+  return `import {
+    registerSuggestion as __autoCompleT3Suggestion,
+    mountComposer as __autoCompleT3Mount,
+    recordDispatch as __autoCompleT3Dispatch
+  } from "./${moduleFile}";\n${source}`;
 }
 
 // T3 bundles its desktop client in an Electron ASAR. Only copy the web client.
@@ -99,11 +118,24 @@ async function build(base, output) {
   if (!relativeOutput || (inputStat.isDirectory() && relativeOutput !== '..' && !relativeOutput.startsWith(`..${sep}`) && !isAbsolute(relativeOutput))) {
     throw Error('Choose an output folder outside the original build.');
   }
-  await mkdir(destination);
+  if (inputStat.isDirectory() && !(await lstat(join(input, 'index.html'))).isFile()) {
+    throw Error('Select a built frontend with a local index.html.');
+  }
+  await mkdir(destination, { mode: 0o700 });
   try {
-    if (inputStat.isDirectory()) await cp(input, destination, { recursive: true, verbatimSymlinks: true });
-    else if (input.endsWith('.asar')) await extractBundledFrontend(input, destination);
-    else throw Error('Select a built frontend folder or T3’s app.asar.');
+    if (inputStat.isDirectory()) {
+      await cp(input, destination, {
+        recursive: true,
+        async filter(path) {
+          if ((await lstat(path)).isSymbolicLink()) throw Error(`Use a self-contained build. Found a link at ${path}.`);
+          return true;
+        },
+      });
+    } else if (input.endsWith('.asar')) {
+      await extractBundledFrontend(input, destination);
+    } else {
+      throw Error('Select a built frontend folder or T3’s app.asar.');
+    }
 
     const indexPath = join(destination, 'index.html');
     const html = await readFile(indexPath, 'utf8');
@@ -119,15 +151,10 @@ async function build(base, output) {
     const patchedSource = patchComposer(source);
     const entry = html.match(/<\/head>/gi);
     if (entry?.length !== 1) throw Error('Could not identify the frontend document head.');
-    // Replace files with new inodes so links in a custom build cannot modify the original.
-    const patchedChunkPath = join(assetsPath, `${chunks[0]}.patched`);
-    await writeFile(patchedChunkPath, patchedSource, { flag: 'wx' });
-    await rename(patchedChunkPath, chunkPath);
+    await writeFile(chunkPath, patchedSource);
     await copyFile(new URL('./src/composer.mjs', import.meta.url), join(assetsPath, moduleFile), constants.COPYFILE_EXCL);
     await copyFile(new URL('./src/composer.css', import.meta.url), join(assetsPath, 'autocomplet3-squared.css'), constants.COPYFILE_EXCL);
-    const patchedIndexPath = join(destination, 'index.html.patched');
-    await writeFile(patchedIndexPath, html.replace(/<\/head>/i, '  <link rel="stylesheet" href="/assets/autocomplet3-squared.css">\n  </head>'), { flag: 'wx' });
-    await rename(patchedIndexPath, indexPath);
+    await writeFile(indexPath, html.replace(/<\/head>/i, '  <link rel="stylesheet" href="/assets/autocomplet3-squared.css">\n  </head>'));
     console.log(destination);
   } catch (error) {
     await rm(destination, { recursive: true, force: true });

@@ -28,7 +28,7 @@ Save your drafts. In **View → Use Custom Frontend…**, select the folder prin
 
 1. Enable **Settings → Threads → Suggest next prompt** in the environment you use.
 2. In an existing thread, click the repeat icon next to the model picker.
-3. Select **1**, **3**, **5**, **10**, or **∞** (Unlimited) to begin immediately. For a custom count, enter the number and press **Enter**. A visible suggestion can send right away.
+3. Select **1**, **3**, **5**, **10**, or **∞** (Unlimited) to begin immediately. Typing a custom count or using **+** or **−** replaces **∞** with **Start**. Click **Start** or press **Enter** to confirm. A visible suggestion can send right away.
 4. Click the stop button to end the session. It shows the remaining turns or **∞**.
 
 Each accepted send starts a normal provider turn. If the provider offers no suggestion, auto-send waits. A draft or attached context blocks automatic sending. Switching threads or reloading ends the session.

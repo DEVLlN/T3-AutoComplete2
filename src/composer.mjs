@@ -57,6 +57,7 @@ export function mountComposer(slot) {
               <path d="M12 12C9 8 8 6.5 6 6.5a5.5 5.5 0 0 0 0 11c4 0 8-11 12-11a5.5 5.5 0 0 1 0 11c-2 0-3-1.5-6-5.5Z"/>
             </svg>
           </button>
+          <button type="button" class="ac-start" hidden>Start</button>
         </div>
       </div>
       <div class="ac-footer">
@@ -72,11 +73,12 @@ export function mountComposer(slot) {
   const trigger = slot.querySelector('.ac-trigger');
   const status = trigger.querySelector('span');
   const panel = slot.querySelector('[popover]');
-  const presets = panel.querySelectorAll('.ac-presets button');
+  const presets = panel.querySelectorAll('.ac-presets button[value]');
   const stepper = panel.querySelector('.ac-stepper');
   const [less, more] = stepper.querySelectorAll('button');
   const count = stepper.querySelector('input');
   const unlimited = panel.querySelector('.ac-unlimited');
+  const start = panel.querySelector('.ac-start');
   const observer = new MutationObserver(advance);
   let remaining = 0;
   let lastAttempt;
@@ -92,7 +94,10 @@ export function mountComposer(slot) {
     status.textContent = remaining === Infinity ? '∞' : remaining || '';
   }
 
-  function updateOptions() {
+  function updateOptions(editing) {
+    unlimited.hidden = editing;
+    start.hidden = !editing;
+    start.disabled = !count.validity.valid;
     less.disabled = !count.validity.valid || count.valueAsNumber <= 1;
     more.disabled = !count.validity.valid || count.valueAsNumber >= Number.MAX_SAFE_INTEGER;
   }
@@ -165,6 +170,11 @@ export function mountComposer(slot) {
     event.preventDefault();
     stop();
   };
+  panel.onbeforetoggle = event => {
+    if (event.newState !== 'open') return;
+    if (!count.validity.valid) count.value = count.defaultValue;
+    updateOptions(false);
+  };
   panel.ontoggle = () => {
     if (!panel.matches(':popover-open') || !trigger.matches(':focus-visible')) return;
     count.focus({ preventScroll: true });
@@ -177,11 +187,13 @@ export function mountComposer(slot) {
       if (!event.repeat && !event.isComposing && count.validity.valid) begin(count.valueAsNumber);
     }
   };
-  count.oninput = updateOptions;
-  less.onclick = () => { count.stepDown(); updateOptions(); count.focus(); };
-  more.onclick = () => { count.stepUp(); updateOptions(); count.focus(); };
+  count.oninput = () => updateOptions(true);
+  less.onclick = () => { count.stepDown(); updateOptions(true); count.focus(); };
+  more.onclick = () => { count.stepUp(); updateOptions(true); count.focus(); };
+  start.onclick = () => begin(count.valueAsNumber);
+  unlimited.onclick = () => begin(Infinity);
   for (const preset of presets) {
-    preset.onclick = () => begin(preset === unlimited ? Infinity : Number(preset.value));
+    preset.onclick = () => begin(Number(preset.value));
   }
 
   function begin(limit) {
@@ -202,7 +214,6 @@ export function mountComposer(slot) {
     advance();
   }
 
-  updateOptions();
   updateTrigger();
   form.addEventListener('beforeinput', cancelPending, true);
   form.addEventListener('drop', cancelPending, true);

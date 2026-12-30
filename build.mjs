@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
-import { closeSync, constants, openSync, readSync } from 'node:fs';
+import { closeSync, constants, lstatSync, openSync, readSync } from 'node:fs';
 import { copyFile, cp, lstat, mkdir, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises';
+import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 const thread = 'data-autocomplet3-thread';
@@ -191,7 +192,31 @@ async function extractBundledFrontend(archive, destination) {
   }
 }
 
-async function build(base, output) {
+async function installSkill() {
+  const home = process.env.CODEX_HOME || join(homedir(), '.codex');
+  const folder = resolve(home, 'skills', 'autocomplete');
+  const target = join(folder, 'SKILL.md');
+  const source = await readFile(new URL('./skills/autocomplete/SKILL.md', import.meta.url));
+
+  // A previous manual install is valid. Never replace another skill or follow
+  // a link at the destination, even if the link points to a directory.
+  const existing = lstatSync(folder, { throwIfNoEntry: false });
+  if (existing && (!existing.isDirectory() || (await readdir(folder)).length)) {
+    if (existing.isDirectory() && lstatSync(target, { throwIfNoEntry: false })?.isFile() &&
+        source.equals(await readFile(target))) {
+      process.stderr.write(`AutoComplete² skill already installed at ${target}\n`);
+    } else {
+      console.warn(`Skipped skill installation. Left existing path unchanged at ${folder}`);
+    }
+    return;
+  }
+
+  if (!existing) await mkdir(folder, { recursive: true, mode: 0o700 });
+  await writeFile(target, source, { flag: 'wx', mode: 0o600 });
+  process.stderr.write(`Installed AutoComplete² skill at ${target}\n`);
+}
+
+async function build(base, output, includeSkill) {
   const input = await realpath(base);
   const inputStat = await lstat(input);
   const parent = await realpath(dirname(resolve(output)));
@@ -247,6 +272,7 @@ async function build(base, output) {
     await writeFile(indexPath, html.replace(head, () => `${head}
     <script type="importmap">${JSON.stringify({ imports })}</script>
     <link rel="stylesheet" href="/assets/${assets}.css">`));
+    if (includeSkill) await installSkill();
     console.log(destination);
   } catch (error) {
     await rm(destination, { recursive: true, force: true });
@@ -254,12 +280,13 @@ async function build(base, output) {
   }
 }
 
-const [, , base, output, ...extra] = process.argv;
-if (!base || !output || extra.length > 0) {
-  console.error('Usage: node build.mjs <frontend folder or app.asar> <new output folder>');
+const args = process.argv.slice(2);
+const [base, output, ...extra] = args.filter(arg => arg !== '--no-skill');
+if (!base || !output || extra.length) {
+  console.error('Usage: node build.mjs <frontend folder or app.asar> <new output folder> [--no-skill]');
   process.exitCode = 1;
 } else {
-  await build(base, output).catch(error => {
+  await build(base, output, !args.includes('--no-skill')).catch(error => {
     console.error(error.message);
     process.exitCode = 1;
   });

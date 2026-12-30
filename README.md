@@ -6,7 +6,9 @@ T3 AutoComplete² accepts T3 Code’s **Tab** suggestion and sends it as your ne
 
 ## Install
 
-Use Node.js 22 or newer. From this repository, run one command with the path to your current frontend. The output folder must be new.
+Use Node.js 22 or newer. Run one command from this repository on the computer running Codex. Choose a new output folder.
+
+The builder also installs the [paired-device skill](skills/autocomplete/SKILL.md) in `$CODEX_HOME/skills/autocomplete/` (default `~/.codex/skills/autocomplete/`). It leaves existing skills and local edits untouched. Add `--no-skill` at the end of the command to skip installation.
 
 **Custom frontend** such as T3DotCode
 
@@ -53,12 +55,11 @@ The custom frontend handles these commands locally. Use the skill below from a p
 
 ## Paired phones
 
-Use your existing T3 pairing. The only addition to the updated frontend is [one Markdown skill](skills/autocomplete/SKILL.md). No helper process, MCP server or extra login is required.
+Use your existing T3 pairing. The builder installs the Markdown skill automatically. If you use a separate Codex profile, set `CODEX_HOME` to that profile when you build. Selecting an already-built folder in T3 does not install files on another computer.
 
-1. On the computer running Codex, copy [the autocomplete folder](skills/autocomplete) into `~/.codex/skills/` or your configured `$CODEX_HOME/skills/`. The file should end up at `skills/autocomplete/SKILL.md` inside the Codex home folder.
-2. Keep the same thread open in **one** T3 AutoComplete² desktop window with **Suggest next prompt** enabled. Leave the composer empty.
-3. On your paired device, select **/skill:autocomplete**, type `2` and send. You can also type `$autocomplete 2` directly. Once the desktop counter appears, you can close the phone.
-4. Use `$autocomplete inf` for unlimited sends or `$autocomplete stop` to stop. The desktop stop button also works.
+1. Keep the same thread open in **one** T3 AutoComplete² desktop window with **Suggest next prompt** enabled. Leave the composer empty.
+2. On your paired device, select **/skill:autocomplete**, type `2` and send. You can also type `$autocomplete 2` directly. Once the desktop counter appears, you can close the phone.
+3. Use `$autocomplete inf` for unlimited sends or `$autocomplete stop` to stop. The desktop stop button also works.
 
 The skill request goes to the model and can cost a turn, including for stop requests. The count covers only the automatic follow-ups. The frontend reads the new user command and sends T3’s next Tab suggestions. It waits if none appear. A new manual turn, switching threads or reloading ends the paired run.
 

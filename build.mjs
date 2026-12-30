@@ -13,6 +13,34 @@ function onlyMatch(source, pattern, feature) {
   return matches[0];
 }
 
+function patchCommands(source, { scope, formRef, replace, pendingAttachments, toast }) {
+  // Reuse T3's slash ranking, keyboard navigation, and touch selection.
+  const options = onlyMatch(source,
+    /\{composerTrigger:[$\w]+,environmentId:[^{}]+?compactSlashCommandAvailable:([$\w]+),[^{}]+?modelMentions:[$\w]+\}=/g,
+    'slash menu options');
+  const menu = onlyMatch(source,
+    /\{composerTrigger:[$\w]+,environmentId:[^{}]+?compactSlashCommandAvailable:[$\w]+,[^{}]+?modelMentions:[$\w]+\},/g,
+    'slash menu input');
+  source = source.replace(menu[0], () => `{autoForm:${scope}&&${formRef},${menu[0].slice(1)}`)
+    .replace(options[0], () => `{autoForm:__acForm,${options[0].slice(1)}`);
+  const [model] = onlyMatch(source, /\{id:`slash:model`,type:`slash-command`,command:`model`,label:`\/model`,description:[^)]*\)\}/g, 'slash menu');
+  source = source.replace(model, () =>
+    `${model},...(__acForm&&${options[1]}?[__autoCompleT3Item(__acForm)]:[])`);
+  const [select, item, clear, snapshot, close] = onlyMatch(source,
+    /if\(([$\w]+)\.command===`model`\)\{([$\w]+\([\w$]+\.rangeStart,[\w$]+\.rangeEnd,``,\{expectedText:([$\w]+)\.value\.slice\([^)]+\),focusEditorAfterReplace:!1\}\))&&\(([$\w]+)\(null\),/g,
+    'slash selection');
+  source = source.replace(select, () =>
+    `if(${item}.command==="autosend"){if(/^\\/\\S*$/.test(${snapshot}.value)&&${clear}){${close}(null);${item}.select()}return}${select}`);
+
+  // Typed commands, including the mobile Send button, must never reach the provider.
+  const [submission, result, prompt, event] = onlyMatch(source,
+    /let ([$\w]+)=[$\w]+\(\{(?:resolve:[$\w]+,)?prompt:([$\w]+)\.current,submissionTarget:[$\w]+,event:([$\w]+),onSend:/g,
+    'composer submission');
+  const start = `let ${result}=`;
+  return source.replace(submission, () =>
+    `${start}__autoCompleT3Command(${formRef}.current,${prompt}.current,${replace},${pendingAttachments},${event},${toast})??${submission.slice(start.length)}`);
+}
+
 function patchComposer(source, moduleFile) {
   const binding = onlyMatch(source,
     /\{composerDraftTarget:[$\w]+,environmentId:([$\w]+),canOperateThread:([$\w]+),[^{}]+?routeKind:([$\w]+),[^{}]+?activeThreadId:([$\w]+),activeThread:([$\w]+),activeThreadRuns:/g,
@@ -23,10 +51,10 @@ function patchComposer(source, moduleFile) {
   const [suggestionProps, handler] = onlyMatch(source,
     /"aria-label":[$\w]+\(\{\$_hash:`[^`]+`,\$_tree:`Use suggested prompt`\}\),[^{}]*?onClick:([^{}]+|\(\)=>\{[^{}]+\}),children:\[/g,
     'Tab suggestion');
-  const args = handler.match(/^[$\w]+\(([$\w]+),([$\w]+),[$\w]+\)$/) ??
-    handler.match(/^\(\)=>\{let [$\w]+=[$\w]+\(([$\w]+),([$\w]+)\.current\);[$\w]+!==null&&[$\w]+\(0,0,[$\w]+\)\}$/);
+  const args = handler.match(/^[$\w]+\(([$\w]+),([$\w]+),([$\w]+)\)$/) ??
+    handler.match(/^\(\)=>\{let [$\w]+=[$\w]+\(([$\w]+),([$\w]+)\.current\);[$\w]+!==null&&([$\w]+)\(0,0,[$\w]+\)\}$/);
   if (!args) throw Error('Unsupported T3 Tab handler.');
-  const [, suggestionText, promptRef] = args;
+  const [, suggestionText, promptRef, replace] = args;
   source = source.replace(suggestionProps, () =>
     `ref:__autoCompleT3Suggestion(${suggestionText},()=>${promptRef}.current),${suggestionProps}`);
 
@@ -81,7 +109,15 @@ function patchComposer(source, moduleFile) {
   const footerCache = source.slice(footer.index + footer[0].length, form.index)
     .match(/\):([$\w]+)=([$\w]+\[\d+\]);/);
   if (footerCache?.[1] !== footer[1]) throw Error('Unsupported T3 footer cache.');
-  const slot = `${scope}&&(0,${jsx}.jsx)("div",{ref:__autoCompleT3Mount},${scope})`;
+  // A collapsed mobile composer unmounts its footer. Keep it expanded only
+  // while the popover or the run needs the controls, including after blur.
+  const [, collapsed] = onlyMatch(source.slice(binding.index, form.index), /composerMenuOpen:[$\w]+,isComposerCollapsedMobile:([$\w]+),/g, 'mobile layout');
+  const [layout, mobileFlag, react] = onlyMatch(composer,
+    /(?:let |,)([$\w]+)=[$\w]+&&[^,;]+\.length===0,[$\w]+=\(0,([$\w]+)\.useRef\)\(null\)/g, 'mobile footer');
+  if (mobileFlag !== collapsed) throw Error('Unsupported mobile composer.');
+  source = source.replace(layout, () => layout.replace(`${collapsed}=`, () =>
+    `[__acPinned,__acPin]=(0,${react}.useState)(false),[__acMount]=(0,${react}.useState)(()=>node=>__autoCompleT3Mount(node,__acPin)),${collapsed}=!__acPinned&&`));
+  const slot = `${scope}&&(0,${jsx}.jsx)("div",{ref:__acMount},${scope})`;
   const controls = onlyMatch(source,
     /\.jsx\)\(`div`,\{ref:[$\w]+,"data-chat-composer-controls":`footer`,[^{}]*?children:([$\w]+)\}\)/g,
     'composer model controls');
@@ -90,7 +126,17 @@ function patchComposer(source, moduleFile) {
   source = source.replace(footer[0], () =>
     `||${footerCache[2]}?.props?.["${thread}"]!==${scope}${footer[0]}"${thread}":${scope},`);
 
+  const [, toast] = onlyMatch(composer, /([$\w]+)\.add\(\{type:`info`,title:/g, 'composer notification');
+  source = patchCommands(source, { scope, formRef, replace, pendingAttachments, toast });
+  const [allocation, id, generate] = onlyMatch(source,
+    /,([$\w]+)=([$\w]+\(\)),[$\w]+=new Date\(\)\.toISOString\(\),[$\w]+=[$\w]+\(\{provider:/g,
+    'outgoing message ID');
+  if (!source.includes(`messageId:${id},role:\`user\`,attachments:`)) throw Error('Unsupported T3 message ID.');
+  source = source.replace(allocation, () => allocation.replace(generate, () => `__autoCompleT3Id(${generate})`));
   return `import {
+    messageId as __autoCompleT3Id,
+    slashItem as __autoCompleT3Item,
+    submitCommand as __autoCompleT3Command,
     registerSuggestion as __autoCompleT3Suggestion,
     mountComposer as __autoCompleT3Mount,
     recordDispatch as __autoCompleT3Dispatch

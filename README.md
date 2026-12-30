@@ -31,7 +31,22 @@ Save your drafts. In **View → Use Custom Frontend…**, select the folder prin
 3. Select **1**, **3**, **5**, **10**, or **∞** (Unlimited) to begin immediately. For a custom count, click the number and type a replacement or use **+** or **−**. Click **Start** in the bottom right or press **Enter** to confirm. A visible suggestion can send right away.
 4. Click the stop button to end the session. It shows the remaining turns or **∞**.
 
-Each accepted send starts a normal provider turn. If the provider offers no suggestion, auto-send waits. A draft or attached context blocks automatic sending. Switching threads or reloading ends the session.
+Each automatic send starts a normal provider turn. Its chat bubble has a subtle tint and a repeat icon. The marker stays with the message after a reload, without adding anything to the prompt. Manually accepted Tab suggestions keep their normal bubbles.
+
+If the provider offers no suggestion, auto-send waits. A draft or attached context blocks automatic sending. Switching threads or reloading ends the session.
+
+## Slash commands
+
+In an existing thread, type `/` and tap **/autosend**. You can also type a command and press Send.
+
+| Command | Action |
+| --- | --- |
+| `/autosend` | Open the turn picker, or stop an active run |
+| `/autosend 5` | Start with five turns. Any positive whole number works |
+| `/autosend unlimited` or `/autosend ∞` | Continue until stopped |
+| `/autosend stop` | Stop auto-send |
+
+Commands run locally. On mobile, open the frontend built with AutoCompleT3². Selecting it on a desktop does not install it on a separate mobile client.
 
 ## Compatibility
 

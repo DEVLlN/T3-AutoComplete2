@@ -1,6 +1,47 @@
 const suggestions = new WeakMap();
 const activeThreads = new Map();
-const sending = new WeakMap();
+const commands = new WeakMap();
+let dispatching;
+
+// Only the native Send click below runs in this scope. Keep T3's unique ID
+// and carry the marker across reloads without changing the prompt.
+export function messageId(id) {
+  return dispatching ? 'autocomplet3-' + id : id;
+}
+
+const command = /^\/autosend(?:\s|$)/i;
+
+export function slashItem(formRef) {
+  return {
+    id: 'slash:autosend', type: 'slash-command', command: 'autosend',
+    label: '/autosend', description: 'Auto-send Tab suggestions',
+    select: () => commands.get(formRef.current)?.toggle(),
+  };
+}
+
+// Return a local result in T3's submission format, or defer to normal Send.
+export function submitCommand(form, text, replace, attached, event, toast) {
+  const input = text.trim();
+  if (!command.test(input)) return;
+  event?.preventDefault();
+  const action = input.slice('/autosend'.length).trim().toLowerCase();
+  const unlimited = action === 'unlimited' || action === '∞';
+  const limit = unlimited ? Infinity : Number(action);
+  const control = commands.get(form);
+  let validationMessage = null;
+  if (!control) validationMessage = 'Open an existing thread to use auto-send.';
+  else if (attached) validationMessage = 'Remove attached context to use /autosend.';
+  else if (action && action !== 'stop' && !unlimited &&
+    (!/^\d+$/.test(action) || !Number.isSafeInteger(limit) || limit < 1)) {
+    validationMessage = 'Use /autosend with a positive turn count, unlimited or stop.';
+  } else if (replace(0, text.length, '', { expectedText: text, focusEditorAfterReplace: false })) {
+    if (!action) control.toggle();
+    else if (action === 'stop') control.stop();
+    else control.begin(limit);
+  }
+  if (validationMessage) toast.add({ type: 'warning', title: validationMessage });
+  return { didDispatch: false, validationMessage: null };
+}
 
 export function registerSuggestion(text, readDraft) {
   return button => {
@@ -16,7 +57,7 @@ export function registerSuggestion(text, readDraft) {
 
 // Called from T3's didDispatch branch. Validation can reject an enabled button's click.
 export function recordDispatch(form) {
-  sending.get(form)?.();
+  if (dispatching && dispatching.form === form) dispatching.accept();
 }
 
 function visible(element) {
@@ -32,7 +73,7 @@ function ordinarySend(form) {
 }
 
 // React keys this slot by environment and thread, and calls its cleanup on unmount.
-export function mountComposer(slot) {
+export function mountComposer(slot, pin) {
   const form = slot?.closest('form');
   const scope = form?.dataset.autocomplet3Thread;
   if (!scope) return;
@@ -90,6 +131,7 @@ export function mountComposer(slot) {
   let pending;
 
   function updateTrigger() {
+    pin(remaining > 0 || panel.matches(':popover-open'));
     const limit = remaining === Infinity ? 'unlimited' : `${remaining} left`;
     const description = remaining ? `Stop auto-send (${limit})` : 'Auto-send suggestions';
     trigger.title = description;
@@ -145,16 +187,19 @@ export function mountComposer(slot) {
       if (!submit || submit.matches(':disabled,[aria-disabled="true"]')) return;
 
       cancelPending();
-      sending.set(form, () => {
-        sending.delete(form);
-        remaining -= 1;
-        if (remaining === 0) stop();
-        else updateTrigger();
-      });
+      dispatching = {
+        form,
+        accept() {
+          dispatching = undefined;
+          remaining -= 1;
+          if (remaining === 0) stop();
+          else updateTrigger();
+        },
+      };
       try {
         submit.click();
       } finally {
-        sending.delete(form);
+        dispatching = undefined;
       }
       return;
     }
@@ -163,7 +208,8 @@ export function mountComposer(slot) {
     if (!submit?.disabled || run === lastAttempt) return;
     const button = form.querySelector('button[data-autocomplet3-suggestion]');
     const suggestion = suggestions.get(button);
-    if (!suggestion?.text.trim() || suggestion.readDraft() !== '' || !visible(button) ||
+    if (!suggestion?.text.trim() || command.test(suggestion.text.trim()) ||
+        suggestion.readDraft() !== '' || !visible(button) ||
         button.matches(':disabled,[aria-disabled="true"]')) return;
 
     lastAttempt = run;
@@ -181,10 +227,12 @@ export function mountComposer(slot) {
   };
   panel.onbeforetoggle = event => {
     if (event.newState !== 'open') return;
+    pin(true);
     if (!count.validity.valid) count.value = count.defaultValue;
     updateOptions(false);
   };
   panel.ontoggle = () => {
+    pin(remaining > 0 || panel.matches(':popover-open'));
     if (!panel.matches(':popover-open') || !trigger.matches(':focus-visible')) return;
     count.focus({ preventScroll: true });
     count.select();
@@ -227,12 +275,16 @@ export function mountComposer(slot) {
     advance();
   }
 
+  commands.set(form, { begin, stop, toggle: () => trigger.click() });
   updateTrigger();
   form.addEventListener('beforeinput', cancelPending, true);
   form.addEventListener('drop', cancelPending, true);
   form.addEventListener('paste', cancelPending, true);
   return () => {
+    commands.delete(form);
+    panel.ontoggle = null;
     stop();
+    pin(false);
     form.removeEventListener('beforeinput', cancelPending, true);
     form.removeEventListener('drop', cancelPending, true);
     form.removeEventListener('paste', cancelPending, true);

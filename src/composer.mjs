@@ -57,21 +57,21 @@ export function mountComposer(slot) {
               <path d="M12 12C9 8 8 6.5 6 6.5a5.5 5.5 0 0 0 0 11c4 0 8-11 12-11a5.5 5.5 0 0 1 0 11c-2 0-3-1.5-6-5.5Z"/>
             </svg>
           </button>
-          <button type="button" class="ac-start" hidden>
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                 stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M6 4.5a1 1 0 0 1 1.5-.86l13 7.5a1 1 0 0 1 0 1.72l-13 7.5A1 1 0 0 1 6 19.5Z"/></svg>
-            Start
-          </button>
         </div>
       </div>
       <div class="ac-footer">
         <div class="ac-stepper">
           <button type="button" aria-label="Fewer turns">−</button>
-          <input type="number" enterkeyhint="done" min="1" max="${Number.MAX_SAFE_INTEGER}" value="3" required
+          <input type="number" inputmode="numeric" enterkeyhint="done" min="1" max="${Number.MAX_SAFE_INTEGER}" value="3" required
                  aria-label="Auto-send turn count" form="autocomplet3-detached-controls">
           <button type="button" aria-label="More turns">+</button>
         </div>
         <span class="ac-unit"></span>
+        <button type="button" class="ac-start" hidden>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M6 4.5a1 1 0 0 1 1.5-.86l13 7.5a1 1 0 0 1 0 1.72l-13 7.5A1 1 0 0 1 6 19.5Z"/></svg>
+          Start
+        </button>
       </div>
     </div>`;
   const trigger = slot.querySelector('.ac-trigger');
@@ -105,7 +105,6 @@ export function mountComposer(slot) {
       preset.setAttribute('aria-pressed', String(Number(preset.value) === value));
     }
     unit.textContent = value === 1 ? 'turn' : 'turns';
-    unlimited.hidden = editing;
     start.hidden = !editing;
     start.disabled = !count.validity.valid;
     less.disabled = !count.validity.valid || value <= 1;
@@ -197,6 +196,7 @@ export function mountComposer(slot) {
       if (!event.repeat && !event.isComposing && count.validity.valid) begin(count.valueAsNumber);
     }
   };
+  count.onclick = () => count.select();
   count.oninput = () => updateOptions(true);
   less.onclick = () => { count.stepDown(); updateOptions(true); count.focus(); };
   more.onclick = () => { count.stepUp(); updateOptions(true); count.focus(); };

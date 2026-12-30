@@ -46,6 +46,10 @@ function patchComposer(source, moduleFile) {
     /\{composerDraftTarget:[$\w]+,environmentId:([$\w]+),canOperateThread:([$\w]+),[^{}]+?routeKind:([$\w]+),[^{}]+?activeThreadId:([$\w]+),activeThread:([$\w]+),activeThreadRuns:/g,
     'thread binding');
   const [, environmentId, canOperate, routeKind, threadId, activeThread] = binding;
+  // Use T3's structured thread data so quoted text and agent replies cannot
+  // activate a skill. The composer already receives the runs from this object.
+  const [runs, projection] = onlyMatch(source,
+    /activeThreadRuns:([$\w]+)\?\.runs\?\?[$\w]+,/g, 'thread projection');
 
   // T3 emits either an inline Tab handler or a call to its handler factory.
   const [suggestionProps, handler] = onlyMatch(source,
@@ -115,8 +119,12 @@ function patchComposer(source, moduleFile) {
   const [layout, mobileFlag, react] = onlyMatch(composer,
     /(?:let |,)([$\w]+)=[$\w]+&&[^,;]+\.length===0,[$\w]+=\(0,([$\w]+)\.useRef\)\(null\)/g, 'mobile footer');
   if (mobileFlag !== collapsed) throw Error('Unsupported mobile composer.');
+  const [, skills] = onlyMatch(composer, /selectedProviderSkills:([$\w]+),/g, 'provider skills');
+  source = source.replace(runs, () => `autoProjection:${projection},${runs}`)
+    .replace(binding[0], () => `{autoProjection:__acProjection,${binding[0].slice(1)}`);
+  const sync = `(0,${react}.useLayoutEffect)(()=>{__acSkill(${formRef}.current,__acProjection,${skills})})`;
   source = source.replace(layout, () => layout.replace(`${collapsed}=`, () =>
-    `[__acPinned,__acPin]=(0,${react}.useState)(false),[__acMount]=(0,${react}.useState)(()=>node=>__autoCompleT3Mount(node,__acPin)),${collapsed}=!__acPinned&&`));
+    `[__acPinned,__acPin]=(0,${react}.useState)(false),[__acMount]=(0,${react}.useState)(()=>node=>__autoCompleT3Mount(node,__acPin)),__acSync=${sync},${collapsed}=!__acPinned&&`));
   const slot = `${scope}&&(0,${jsx}.jsx)("div",{ref:__acMount},${scope})`;
   const controls = onlyMatch(source,
     /\.jsx\)\(`div`,\{ref:[$\w]+,"data-chat-composer-controls":`footer`,[^{}]*?children:([$\w]+)\}\)/g,
@@ -135,6 +143,7 @@ function patchComposer(source, moduleFile) {
   source = source.replace(allocation, () => allocation.replace(generate, () => `__autoCompleT3Id(${generate})`));
   return `import {
     messageId as __autoCompleT3Id,
+    receiveSkill as __acSkill,
     slashItem as __autoCompleT3Item,
     submitCommand as __autoCompleT3Command,
     registerSuggestion as __autoCompleT3Suggestion,

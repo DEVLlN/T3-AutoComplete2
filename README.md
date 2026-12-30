@@ -49,9 +49,25 @@ In an existing thread, type `/` and tap **/autocomplete**. The shortcuts `/ac` a
 | `/ac inf`, `/ac infinity`, `/ac infinite` | Continue until stopped. `∞` and `unlimited` also work |
 | `/ac stop` | Stop auto-send |
 
-The custom frontend handles these commands locally. For a paired phone using the standard T3 client, run the optional host below.
+The custom frontend handles these commands locally. Use the skill below from a paired client running standard T3.
 
-## Paired phones and stock clients
+## Paired phones
+
+Use your existing T3 pairing. The only addition to the updated frontend is [one Markdown skill](skills/autocomplete/SKILL.md). No helper process, MCP server or extra login is required.
+
+1. On the computer running Codex, copy [the autocomplete folder](skills/autocomplete) into `~/.codex/skills/` or your configured `$CODEX_HOME/skills/`. The file should end up at `skills/autocomplete/SKILL.md` inside the Codex home folder.
+2. Keep the same thread open in **one** T3 AutoComplete² desktop window with **Suggest next prompt** enabled. Leave the composer empty.
+3. On your paired device, select **/skill:autocomplete**, type `2` and send. You can also type `$autocomplete 2` directly. Once the desktop counter appears, you can close the phone.
+4. Use `$autocomplete inf` for unlimited sends or `$autocomplete stop` to stop. The desktop stop button also works.
+
+The skill request goes to the model and can cost a turn, including for stop requests. The count covers only the automatic follow-ups. The frontend reads the new user command and sends T3’s next Tab suggestions. It waits if none appear. A new manual turn, switching threads or reloading ends the paired run.
+
+Anyone who can send messages to that thread from a paired client can request a run while the skill is enabled. Each send uses the thread’s existing permissions and provider credits. Remove the skill folder and refresh T3 to disable paired commands.
+
+Tested with two clients connected to the same Nightly desktop server. The stock web client at phone size started a run and disconnected before both automatic sends. Native iOS and Android apps remain unverified.
+
+<details>
+<summary>Alternative for stock clients without an open desktop frontend</summary>
 
 On macOS, launch T3’s server from this repository. Use the name of your installed app. The following example enables T3’s LAN access for devices on a trusted network.
 
@@ -68,12 +84,14 @@ The aliases, counts and unlimited options above work on the host. A bare `/ac` s
 
 The launcher loads the extension in memory and leaves the installed app unchanged. It defaults to a separate profile in `~/.t3-autocomplete` unless you set `T3CODE_HOME` or pass `--base-dir`. Never run two servers against the same profile. Omit `--lan` for local use. Press **Ctrl+C** to shut down.
 
+The separate host was tested on macOS with `0.1.16-nightly.20261211.6081` and a paired stock web client. It depends on T3’s server internals and checks for compatible modules at startup.
+
+</details>
+
 ## Compatibility
 
 The builder adds T3 AutoComplete² to a copy of your frontend. It requires T3’s native composer, suggestion and Send controls. Custom builds must be self-contained, with `index.html` at the root and no symlinks.
 
 Fixed turns and Unlimited were tested in T3 Nightly `0.1.16-nightly.20261211.6081` with Codex running GPT-6.3 Astra. The builder was also verified with T3 Nightly `0.1.19-nightly.20261227.6898` and T3DotCode `v1.8.0` for that version.
-
-The host was tested on macOS with `0.1.16-nightly.20261211.6081` and a paired stock web client. Two automatic turns completed after disconnecting. The native phone app hasn’t been tested. The host depends on T3’s server internals and checks for compatible modules at startup.
 
 After updating T3 or your custom frontend, build from the updated original into a new folder and select it in T3.

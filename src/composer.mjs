@@ -11,8 +11,9 @@ export function messageId(id) {
 
 const maxTurns = 9_999_999;
 const command = /^\/(autocomplete|autocomp|ac)(?=\s|$)/i;
+const skill = /^(?:\$autocomplete|\/skill:autocomplete)(?=\s|$)/i;
 
-// Both the local composer and the optional host parse the same commands.
+// The local composer and the optional host parse the same slash commands.
 export function parseCommand(text) {
   const input = text.trim();
   const match = command.exec(input);
@@ -30,6 +31,40 @@ export function parseCommand(text) {
   return { type: 'start', limit };
 }
 
+// The first snapshot is history. Track messages because T3 can deliver a
+// paired command as steering within an existing run.
+export function receiveSkill(form, projection, skills) {
+  const control = commands.get(form);
+  if (!control || !projection) return;
+  const { messages, runs, thread } = projection;
+  if (thread.id !== control.threadId) return;
+  control.skillEnabled = skills.some(item => item.name === 'autocomplete' &&
+    item.enabled !== false && item.description?.includes('T3 AutoComplete²'));
+  const run = runs.at(-1);
+  if (!run) return;
+  const aborted = ['failed', 'interrupted', 'cancelled', 'canceled'].includes(run.status);
+  if (control.remoteRun && (!control.skillEnabled || aborted)) control.stop();
+  const message = messages.findLast(item => item.role === 'user');
+  const previous = control.lastUser;
+  if (!message || message.id === previous?.id || message.runId !== run.id) return;
+  if (previous && message.createdAt < previous.createdAt) return;
+  control.lastUser = { id: message.id, createdAt: message.createdAt };
+  if (!previous || aborted) return;
+  if (message.id.startsWith('autocomplet3-')) {
+    if (control.remoteRun) control.remoteRun = run.id;
+    return;
+  }
+  // A manual turn takes over from a paired run, including a new stop request.
+  if (control.remoteRun) control.stop();
+  if (!control.skillEnabled || message.createdBy !== 'user' || !['mobile', 'web'].includes(message.creationSource) ||
+      message.senderThreadId || message.scheduledTaskId || message.notification || message.linkedSender ||
+      message.attachments.length || message.context?.records?.length || message.context?.guest ||
+      !skill.test(message.text.trim())) return;
+  const action = parseCommand(message.text.trim().replace(skill, '/autocomplete'));
+  if (action.type === 'stop') control.stop();
+  else if (action.type === 'start') control.begin(action.limit, run.id);
+}
+
 export function slashItem(formRef, query) {
   // Keep one menu entry, with an exact match for either short spelling.
   const name = command.exec('/' + query)?.[1].toLowerCase() ?? 'autocomplete';
@@ -42,10 +77,10 @@ export function slashItem(formRef, query) {
 
 // Return a local result in T3's submission format, or defer to normal Send.
 export function submitCommand(form, text, replace, attached, event, toast) {
-  const action = parseCommand(text);
+  const control = commands.get(form);
+  const action = parseCommand(control?.skillEnabled ? text.trim().replace(skill, '/autocomplete') : text);
   if (!action) return;
   event?.preventDefault();
-  const control = commands.get(form);
   let validationMessage = null;
   if (!control) validationMessage = 'Open an existing thread to use auto-send.';
   else if (attached) validationMessage = 'Remove attached context to use auto-send.';
@@ -177,6 +212,7 @@ export function mountComposer(slot, pin) {
 
   function stop() {
     observer.disconnect();
+    control.remoteRun = null;
     if (activeThreads.get(scope) === stop) activeThreads.delete(scope);
     cancelPending();
     remaining = 0;
@@ -192,7 +228,7 @@ export function mountComposer(slot, pin) {
     // The build exposes a run only while T3 considers the suggestion eligible.
     const run = form.dataset.autocomplet3Run;
     if (pending && pending.run !== run) cancelPending();
-    if (!run) return;
+    if (!run || (control.remoteRun && control.remoteRun !== run)) return;
 
     const submit = ordinarySend(form);
     if (pending) {
@@ -224,7 +260,7 @@ export function mountComposer(slot, pin) {
     if (!submit?.disabled || run === lastAttempt) return;
     const button = form.querySelector('button[data-autocomplet3-suggestion]');
     const suggestion = suggestions.get(button);
-    if (!suggestion?.text.trim() || command.test(suggestion.text.trim()) ||
+    if (!suggestion?.text.trim() || command.test(suggestion.text.trim()) || skill.test(suggestion.text.trim()) ||
         suggestion.readDraft() !== '' || !visible(button) ||
         button.matches(':disabled,[aria-disabled="true"]')) return;
 
@@ -273,10 +309,11 @@ export function mountComposer(slot, pin) {
     };
   }
 
-  function begin(limit) {
+  function begin(limit, remoteRun) {
     panel.hidePopover();
-    trigger.focus({ preventScroll: true });
+    if (!remoteRun) trigger.focus({ preventScroll: true });
     activeThreads.get(scope)?.();
+    control.remoteRun = remoteRun;
     activeThreads.set(scope, stop);
     remaining = limit;
     updateTrigger();
@@ -291,7 +328,8 @@ export function mountComposer(slot, pin) {
     advance();
   }
 
-  commands.set(form, { begin, stop, toggle: () => trigger.click() });
+  const control = { begin, stop, threadId: JSON.parse(scope)[1], toggle: () => trigger.click() };
+  commands.set(form, control);
   updateTrigger();
   form.addEventListener('beforeinput', cancelPending, true);
   form.addEventListener('drop', cancelPending, true);

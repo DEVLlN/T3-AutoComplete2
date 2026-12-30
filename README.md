@@ -1,6 +1,6 @@
-# ![AutoCompleT3²](assets/banner.png)
+# ![T3 AutoComplete²](assets/banner.png)
 
-AutoCompleT3² accepts T3 Code’s **Tab** suggestion and sends it as your next message. Choose a turn limit or let it run until you stop it.
+T3 AutoComplete² accepts T3 Code’s **Tab** suggestion and sends it as your next message. Choose a turn limit or let it run until you stop it.
 
 ## Install
 
@@ -47,11 +47,11 @@ In an existing thread, type `/` and tap **/autocomplete**. The shortcuts `/ac` a
 | `/ac inf`, `/ac infinity`, `/ac infinite` | Continue until stopped. `∞` and `unlimited` also work |
 | `/ac stop` | Stop auto-send |
 
-Commands run locally. On mobile, open the frontend built with AutoCompleT3². Selecting it on a desktop does not install it on a separate mobile client.
+Commands run locally. On mobile, open the frontend built with T3 AutoComplete². Selecting it on a desktop does not install it on a separate mobile client.
 
 ## Compatibility
 
-The builder adds AutoCompleT3² to a copy of your frontend. It requires T3’s native composer, suggestion and Send controls. Custom builds must be self-contained, with `index.html` at the root and no symlinks.
+The builder adds T3 AutoComplete² to a copy of your frontend. It requires T3’s native composer, suggestion and Send controls. Custom builds must be self-contained, with `index.html` at the root and no symlinks.
 
 Fixed turns and Unlimited were tested in T3 Nightly `0.1.16-nightly.20261211.6081` with Codex running GPT-6.3 Astra. The builder was also verified with T3 Nightly `0.1.19-nightly.20261227.6898` and T3DotCode `v1.8.0` for that version.
 

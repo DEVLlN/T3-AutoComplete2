@@ -124,7 +124,7 @@
   background-image: linear-gradient(var(--ac-tint), var(--ac-tint));
 
   &::before {
-    content: "" / "Auto-sent by AutoCompleT3²";
+    content: "" / "Auto-sent by T3 AutoComplete²";
     position: absolute;
     inset-inline-start: 0.75rem;
     top: 0.9375rem;

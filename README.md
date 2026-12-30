@@ -24,7 +24,7 @@ Save your drafts. In **View → Use Custom Frontend…**, select the folder prin
 
 ## Auto-send
 
-![Auto-send settings above the T3 composer, opened from the repeat icon beside the model picker](assets/composer.png)
+![Auto-send settings over the prompt field, aligned with the repeat icon beside the model picker](assets/composer.png)
 
 1. Enable **Settings → Threads → Suggest next prompt** in the environment you use.
 2. In an existing thread, click the repeat icon next to the model picker. Choose **1**, **3**, **5**, **10**, or **∞** for Unlimited. You can also type a custom turn count.

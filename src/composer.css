@@ -1,9 +1,5 @@
-[data-chat-composer-form][data-autocomplet3-thread] {
-  anchor-scope: --ac-composer, --ac-trigger;
-  & [data-chat-composer-main-surface] { anchor-name: --ac-composer; }
-}
-
 .autocomplet3-controls {
+  anchor-scope: --ac-trigger;
   flex: none;
   color: var(--muted-foreground);
   font-size: 0.8125rem;
@@ -31,7 +27,7 @@
     outline-offset: -2px;
   }
 
-  & .ac-trigger { anchor-name: --ac-trigger; }
+  & .ac-trigger { anchor-name: --ac-trigger; height: 1.75rem; }
   & .ac-trigger[aria-pressed="true"] {
     gap: 0.375rem;
     padding-inline: 0.625rem;
@@ -63,10 +59,10 @@
     --ac-width: min(18.625rem, 100vw - 2rem);
     position: fixed;
     inset: auto;
-    bottom: anchor(--ac-composer top);
-    left: clamp(anchor(--ac-composer left), anchor(--ac-trigger center) - var(--ac-width) / 2, anchor(--ac-composer right) - var(--ac-width));
+    bottom: anchor(--ac-trigger top);
+    left: clamp(5px, anchor(--ac-trigger right) - var(--ac-width), 100% - var(--ac-width) - 5px);
     position-try-fallbacks: flip-block;
-    margin: 0.375rem 0;
+    margin: 0.25rem 0;
     width: var(--ac-width);
     padding: 0;
     color: var(--popover-foreground);
@@ -94,8 +90,7 @@
   }
   & .ac-footer {
     gap: 0.5rem;
-    padding: 0.5rem 0.75rem;
-    border-top: 1px solid var(--border);
+    padding: 0.75rem 0.75rem 1.25rem;
     color: var(--muted-foreground);
   }
   & .ac-stepper {

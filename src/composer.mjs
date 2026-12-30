@@ -57,23 +57,28 @@ export function mountComposer(slot) {
               <path d="M12 12C9 8 8 6.5 6 6.5a5.5 5.5 0 0 0 0 11c4 0 8-11 12-11a5.5 5.5 0 0 1 0 11c-2 0-3-1.5-6-5.5Z"/>
             </svg>
           </button>
-          <button type="button" class="ac-start" hidden>Start</button>
+          <button type="button" class="ac-start" hidden>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M6 4.5a1 1 0 0 1 1.5-.86l13 7.5a1 1 0 0 1 0 1.72l-13 7.5A1 1 0 0 1 6 19.5Z"/></svg>
+            Start
+          </button>
         </div>
       </div>
       <div class="ac-footer">
-        <span>Custom turns</span>
         <div class="ac-stepper">
           <button type="button" aria-label="Fewer turns">−</button>
           <input type="number" enterkeyhint="done" min="1" max="${Number.MAX_SAFE_INTEGER}" value="3" required
                  aria-label="Auto-send turn count" form="autocomplet3-detached-controls">
           <button type="button" aria-label="More turns">+</button>
         </div>
+        <span class="ac-unit"></span>
       </div>
     </div>`;
   const trigger = slot.querySelector('.ac-trigger');
   const status = trigger.querySelector('span');
   const panel = slot.querySelector('[popover]');
   const presets = panel.querySelectorAll('.ac-presets button[value]');
+  const unit = panel.querySelector('.ac-unit');
   const stepper = panel.querySelector('.ac-stepper');
   const [less, more] = stepper.querySelectorAll('button');
   const count = stepper.querySelector('input');
@@ -95,11 +100,16 @@ export function mountComposer(slot) {
   }
 
   function updateOptions(editing) {
+    const value = count.valueAsNumber;
+    for (const preset of presets) {
+      preset.setAttribute('aria-pressed', String(Number(preset.value) === value));
+    }
+    unit.textContent = value === 1 ? 'turn' : 'turns';
     unlimited.hidden = editing;
     start.hidden = !editing;
     start.disabled = !count.validity.valid;
-    less.disabled = !count.validity.valid || count.valueAsNumber <= 1;
-    more.disabled = !count.validity.valid || count.valueAsNumber >= Number.MAX_SAFE_INTEGER;
+    less.disabled = !count.validity.valid || value <= 1;
+    more.disabled = !count.validity.valid || value >= Number.MAX_SAFE_INTEGER;
   }
 
   function cancelPending() {
@@ -193,7 +203,10 @@ export function mountComposer(slot) {
   start.onclick = () => begin(count.valueAsNumber);
   unlimited.onclick = () => begin(Infinity);
   for (const preset of presets) {
-    preset.onclick = () => begin(Number(preset.value));
+    preset.onclick = () => {
+      count.value = preset.value;
+      begin(count.valueAsNumber);
+    };
   }
 
   function begin(limit) {

@@ -81,13 +81,13 @@
   & .ac-presets button:first-child { border-radius: 0.375rem 0 0 0.375rem; }
   & .ac-presets button[hidden] { display: none; }
   & .ac-presets :is(.ac-unlimited, .ac-start) { border-radius: 0 0.375rem 0.375rem 0; }
-  & .ac-presets button:is(:hover, :focus-visible) {
+  & .ac-presets button:is([aria-pressed="true"], :hover, :focus-visible) {
     background: color-mix(in oklab, var(--input) 72%, transparent);
     color: var(--foreground);
   }
   & .ac-presets .ac-start {
     color: var(--foreground);
-    background: color-mix(in oklab, var(--input) 72%, transparent);
+    gap: 0.1875rem;
     font-weight: 500;
   }
   & .ac-footer, & .ac-stepper {
@@ -95,7 +95,7 @@
     align-items: center;
   }
   & .ac-footer {
-    justify-content: space-between;
+    gap: 0.5rem;
     padding: 0.75rem 0.75rem 1.25rem;
     color: var(--muted-foreground);
   }

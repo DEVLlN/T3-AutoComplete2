@@ -60,7 +60,7 @@
     position: fixed;
     inset: auto;
     bottom: anchor(--ac-trigger top);
-    left: clamp(5px, anchor(--ac-trigger right) - var(--ac-width), 100% - var(--ac-width) - 5px);
+    left: clamp(5px, anchor(--ac-trigger left), 100% - var(--ac-width) - 5px);
     position-try-fallbacks: flip-block;
     margin: 0.25rem 0;
     width: var(--ac-width);

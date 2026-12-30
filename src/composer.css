@@ -1,11 +1,10 @@
 [data-chat-composer-form][data-autocomplet3-thread] {
-  anchor-scope: --ac-composer;
+  anchor-scope: --ac-composer, --ac-trigger;
   & [data-chat-composer-main-surface] { anchor-name: --ac-composer; }
 }
 
 .autocomplet3-controls {
   flex: none;
-  margin-inline-end: 0.25rem;
   color: var(--muted-foreground);
   font-size: 0.8125rem;
   font-variant-numeric: tabular-nums;
@@ -32,6 +31,7 @@
     outline-offset: -2px;
   }
 
+  & .ac-trigger { anchor-name: --ac-trigger; }
   & .ac-trigger[aria-pressed="true"] {
     gap: 0.375rem;
     padding-inline: 0.625rem;
@@ -57,9 +57,9 @@
   & .ac-panel {
     position: fixed;
     inset: auto;
-    position-anchor: --ac-composer;
-    position-area: top span-right;
-    position-try-fallbacks: flip-inline, flip-block, flip-inline flip-block;
+    bottom: anchor(--ac-composer top);
+    left: clamp(anchor(--ac-composer left), anchor(--ac-trigger center) - 7rem, anchor(--ac-composer right) - 14rem);
+    position-try-fallbacks: flip-block;
     margin: 0.375rem 0;
     width: 14rem;
     padding: 0.625rem;

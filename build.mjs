@@ -73,19 +73,22 @@ function patchComposer(source, moduleFile) {
     `"${thread}":${scope},"${run}":${runId},children:[`);
   source = source.replace(form[0], () => changed + patchedForm);
 
-  // Keep the trigger next to Attach files. T3 memoizes the footer separately
+  // Keep the trigger with the model picker. T3 memoizes the footer separately
   // from the form, so a thread switch must invalidate both caches.
   const footer = onlyMatch(source,
-    /\?\(([$\w]+)=[^;?]{1,140}\?null:\(0,[$\w]+\.jsxs\)\(`div`,\{"data-chat-composer-footer":`true`,[^;]*?children:\[([$\w]+)\?\(0,[$\w]+\.jsx\)\(`div`,\{className:`me-2`,children:\2\}\):null,/g,
-    'composer attachment control');
+    /\?\(([$\w]+)=[^;?]{1,140}\?null:\(0,[$\w]+\.jsxs\)\(`div`,\{"data-chat-composer-footer":`true`,/g,
+    'composer footer');
   const footerCache = source.slice(footer.index + footer[0].length, form.index)
     .match(/\):([$\w]+)=([$\w]+\[\d+\]);/);
   if (footerCache?.[1] !== footer[1]) throw Error('Unsupported T3 footer cache.');
   const slot = `${scope}&&(0,${jsx}.jsx)("div",{ref:__autoCompleT3Mount},${scope})`;
-  const footerProps = footer[0].replace('"data-chat-composer-footer":', () =>
-    `"${thread}":${scope},"data-chat-composer-footer":`);
+  const controls = onlyMatch(source,
+    /\.jsx\)\(`div`,\{ref:[$\w]+,"data-chat-composer-controls":`footer`,[^{}]*?children:([$\w]+)\}\)/g,
+    'composer model controls');
+  source = source.replace(controls[0], () => controls[0].replace('.jsx)', '.jsxs)')
+    .replace(`children:${controls[1]}`, () => `children:[${slot},${controls[1]}]`));
   source = source.replace(footer[0], () =>
-    `||${footerCache[2]}?.props?.["${thread}"]!==${scope}${footerProps}${slot},`);
+    `||${footerCache[2]}?.props?.["${thread}"]!==${scope}${footer[0]}"${thread}":${scope},`);
 
   return `import {
     registerSuggestion as __autoCompleT3Suggestion,

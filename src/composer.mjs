@@ -9,12 +9,15 @@ export function messageId(id) {
   return dispatching ? 'autocomplet3-' + id : id;
 }
 
-const command = /^\/autosend(?:\s|$)/i;
+const maxTurns = 9_999_999;
+const command = /^\/(autocomplete|autocomp|ac)(?=\s|$)/i;
 
-export function slashItem(formRef) {
+export function slashItem(formRef, query) {
+  // Keep one menu entry, with an exact match for either short spelling.
+  const name = command.exec('/' + query)?.[1].toLowerCase() ?? 'autocomplete';
   return {
-    id: 'slash:autosend', type: 'slash-command', command: 'autosend',
-    label: '/autosend', description: 'Auto-send Tab suggestions',
+    id: 'slash:autocomplete', type: 'slash-command', command: name,
+    label: '/' + name, description: 'Auto-send Tab suggestions',
     select: () => commands.get(formRef.current)?.toggle(),
   };
 }
@@ -22,18 +25,19 @@ export function slashItem(formRef) {
 // Return a local result in T3's submission format, or defer to normal Send.
 export function submitCommand(form, text, replace, attached, event, toast) {
   const input = text.trim();
-  if (!command.test(input)) return;
+  const match = command.exec(input);
+  if (!match) return;
   event?.preventDefault();
-  const action = input.slice('/autosend'.length).trim().toLowerCase();
-  const unlimited = action === 'unlimited' || action === '∞';
+  const action = input.slice(match[0].length).trim().toLowerCase();
+  const unlimited = ['inf', 'infinity', 'infinite', '∞', 'unlimited'].includes(action);
   const limit = unlimited ? Infinity : Number(action);
   const control = commands.get(form);
   let validationMessage = null;
   if (!control) validationMessage = 'Open an existing thread to use auto-send.';
-  else if (attached) validationMessage = 'Remove attached context to use /autosend.';
+  else if (attached) validationMessage = 'Remove attached context to use ' + match[0] + '.';
   else if (action && action !== 'stop' && !unlimited &&
-    (!/^\d+$/.test(action) || !Number.isSafeInteger(limit) || limit < 1)) {
-    validationMessage = 'Use /autosend with a positive turn count, unlimited or stop.';
+    (!/^\d+$/.test(action) || limit < 1 || limit > maxTurns)) {
+    validationMessage = 'Enter a whole number from 1 to 9,999,999, inf or stop.';
   } else if (replace(0, text.length, '', { expectedText: text, focusEditorAfterReplace: false })) {
     if (!action) control.toggle();
     else if (action === 'stop') control.stop();
@@ -103,7 +107,7 @@ export function mountComposer(slot, pin) {
       <div class="ac-footer">
         <div class="ac-stepper">
           <button type="button" aria-label="Fewer turns">−</button>
-          <input type="number" inputmode="numeric" enterkeyhint="done" min="1" max="${Number.MAX_SAFE_INTEGER}" value="3" required
+          <input type="number" inputmode="numeric" enterkeyhint="done" min="1" max="${maxTurns}" value="3" required
                  aria-label="Auto-send turn count" form="autocomplet3-detached-controls">
           <button type="button" aria-label="More turns">+</button>
         </div>
@@ -150,7 +154,7 @@ export function mountComposer(slot, pin) {
     start.hidden = !editing;
     start.disabled = !count.validity.valid;
     less.disabled = !count.validity.valid || value <= 1;
-    more.disabled = !count.validity.valid || value >= Number.MAX_SAFE_INTEGER;
+    more.disabled = !count.validity.valid || value >= maxTurns;
   }
 
   function cancelPending() {

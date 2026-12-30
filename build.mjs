@@ -16,7 +16,7 @@ function onlyMatch(source, pattern, feature) {
 function patchCommands(source, { scope, formRef, replace, pendingAttachments, toast }) {
   // Reuse T3's slash ranking, keyboard navigation, and touch selection.
   const options = onlyMatch(source,
-    /\{composerTrigger:[$\w]+,environmentId:[^{}]+?compactSlashCommandAvailable:([$\w]+),[^{}]+?modelMentions:[$\w]+\}=/g,
+    /\{composerTrigger:([$\w]+),environmentId:[^{}]+?compactSlashCommandAvailable:([$\w]+),[^{}]+?modelMentions:[$\w]+\}=/g,
     'slash menu options');
   const menu = onlyMatch(source,
     /\{composerTrigger:[$\w]+,environmentId:[^{}]+?compactSlashCommandAvailable:[$\w]+,[^{}]+?modelMentions:[$\w]+\},/g,
@@ -25,12 +25,12 @@ function patchCommands(source, { scope, formRef, replace, pendingAttachments, to
     .replace(options[0], () => `{autoForm:__acForm,${options[0].slice(1)}`);
   const [model] = onlyMatch(source, /\{id:`slash:model`,type:`slash-command`,command:`model`,label:`\/model`,description:[^)]*\)\}/g, 'slash menu');
   source = source.replace(model, () =>
-    `${model},...(__acForm&&${options[1]}?[__autoCompleT3Item(__acForm)]:[])`);
+    `${model},...(__acForm&&${options[2]}?[__autoCompleT3Item(__acForm,${options[1]}.query)]:[])`);
   const [select, item, clear, snapshot, close] = onlyMatch(source,
     /if\(([$\w]+)\.command===`model`\)\{([$\w]+\([\w$]+\.rangeStart,[\w$]+\.rangeEnd,``,\{expectedText:([$\w]+)\.value\.slice\([^)]+\),focusEditorAfterReplace:!1\}\))&&\(([$\w]+)\(null\),/g,
     'slash selection');
   source = source.replace(select, () =>
-    `if(${item}.command==="autosend"){if(/^\\/\\S*$/.test(${snapshot}.value)&&${clear}){${close}(null);${item}.select()}return}${select}`);
+    `if(${item}.id==="slash:autocomplete"){if(/^\\/\\S*$/.test(${snapshot}.value)&&${clear}){${close}(null);${item}.select()}return}${select}`);
 
   // Typed commands, including the mobile Send button, must never reach the provider.
   const [submission, result, prompt, event] = onlyMatch(source,

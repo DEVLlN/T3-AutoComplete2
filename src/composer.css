@@ -37,11 +37,6 @@
     font-weight: 600;
   }
   & .ac-trigger[aria-pressed="true"] svg { display: none; }
-  & .ac-trigger span {
-    max-width: 5ch;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
   & .ac-trigger[aria-pressed="true"]::before {
     content: "";
     width: 0.625rem;
@@ -111,7 +106,7 @@
     color: var(--foreground);
     font-weight: 500;
   }
-  & input { width: 2.5rem; text-align: center; color: var(--foreground); appearance: textfield; }
+  & input { width: 7.5ch; text-align: center; color: var(--foreground); appearance: textfield; }
   & input::-webkit-inner-spin-button { appearance: none; }
 
   @media (pointer: coarse), (max-width: 40rem) {

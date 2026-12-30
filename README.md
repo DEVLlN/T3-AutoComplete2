@@ -37,14 +37,15 @@ If the provider offers no suggestion, auto-send waits. A draft or attached conte
 
 ## Slash commands
 
-In an existing thread, type `/` and tap **/autosend**. You can also type a command and press Send.
+In an existing thread, type `/` and tap **/autocomplete**. The shortcuts `/ac` and `/autocomp` work the same way. To start directly, type a space and a whole number from 1 to 9,999,999 after the command, then press Send.
 
 | Command | Action |
 | --- | --- |
-| `/autosend` | Open the turn picker, or stop an active run |
-| `/autosend 5` | Start with five turns. Any positive whole number works |
-| `/autosend unlimited` or `/autosend ∞` | Continue until stopped |
-| `/autosend stop` | Stop auto-send |
+| `/autocomplete` | Open the turn picker, or stop an active run |
+| `/ac 1`, `/ac 2`, `/ac 3` | Start with one, two or three turns |
+| `/autocomp 9999999` | Start with the maximum turn count |
+| `/ac inf`, `/ac infinity`, `/ac infinite` | Continue until stopped. `∞` and `unlimited` also work |
+| `/ac stop` | Stop auto-send |
 
 Commands run locally. On mobile, open the frontend built with AutoCompleT3². Selecting it on a desktop does not install it on a separate mobile client.
 

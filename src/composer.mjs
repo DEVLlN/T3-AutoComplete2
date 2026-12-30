@@ -46,23 +46,39 @@ export function mountComposer(slot) {
       </svg>
       <span role="status"></span>
     </button>
-    <div popover="auto" role="dialog" aria-label="Auto-send suggestions" class="ac-panel">
-      <div class="ac-options">
-        <span>Turns</span>
+    <div popover="auto" role="dialog" aria-label="Auto-send"
+         class="ac-panel dropdown-glass rounded-lg shadow-[0_16px_40px_-18px_rgb(0_0_0/55%)] dark:shadow-[0_18px_44px_-18px_rgb(0_0_0/80%)]">
+      <div class="ac-settings">
+        <div class="font-medium text-muted-foreground text-xs">Auto-send</div>
+        <div class="ac-presets flex rounded-lg bg-input/40 p-0.5" role="group" aria-label="Turn limit">
+          ${[1, 3, 5, 10].map(n => `<button type="button" value="${n}" aria-label="${n} ${n === 1 ? 'turn' : 'turns'}">${n}</button>`).join('')}
+          <button type="button" class="ac-unlimited" aria-label="Unlimited" title="Unlimited">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M12 12C9 8 8 6.5 6 6.5a5.5 5.5 0 0 0 0 11c4 0 8-11 12-11a5.5 5.5 0 0 1 0 11c-2 0-3-1.5-6-5.5Z"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+      <div class="ac-footer">
         <div class="ac-stepper">
           <button type="button" aria-label="Fewer turns">−</button>
           <input type="number" min="1" max="${Number.MAX_SAFE_INTEGER}" value="3" required
                  aria-label="Auto-send turn count" form="autocomplet3-detached-controls">
           <button type="button" aria-label="More turns">+</button>
         </div>
-        <button type="button" class="ac-unlimited" aria-label="Unlimited" title="Unlimited" aria-pressed="false">∞</button>
+        <span class="ac-unit"></span>
+        <button type="button" class="ac-start" aria-label="Start auto-send">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M6 4.5a1 1 0 0 1 1.5-.86l13 7.5a1 1 0 0 1 0 1.72l-13 7.5A1 1 0 0 1 6 19.5Z"/></svg>
+          Start
+        </button>
       </div>
-      <button type="button" class="ac-start">Start auto-send</button>
     </div>`;
   const trigger = slot.querySelector('.ac-trigger');
   const status = trigger.querySelector('span');
   const panel = slot.querySelector('[popover]');
-  const label = panel.querySelector('span');
+  const presets = panel.querySelectorAll('.ac-presets button');
+  const unit = panel.querySelector('.ac-unit');
   const stepper = panel.querySelector('.ac-stepper');
   const [less, more] = stepper.querySelectorAll('button');
   const count = stepper.querySelector('input');
@@ -84,6 +100,12 @@ export function mountComposer(slot) {
   }
 
   function updateOptions() {
+    const value = stepper.hidden ? Infinity : count.valueAsNumber;
+    for (const preset of presets) {
+      const selected = preset === unlimited ? stepper.hidden : Number(preset.value) === value;
+      preset.setAttribute('aria-pressed', String(selected));
+    }
+    unit.textContent = stepper.hidden ? 'Unlimited' : value === 1 ? 'turn' : 'turns';
     less.disabled = !count.validity.valid || count.valueAsNumber <= 1;
     more.disabled = !count.validity.valid || count.valueAsNumber >= Number.MAX_SAFE_INTEGER;
     start.disabled = !stepper.hidden && !count.validity.valid;
@@ -173,12 +195,13 @@ export function mountComposer(slot) {
   count.oninput = updateOptions;
   less.onclick = () => { count.stepDown(); updateOptions(); };
   more.onclick = () => { count.stepUp(); updateOptions(); };
-  unlimited.onclick = () => {
-    stepper.hidden = !stepper.hidden;
-    unlimited.setAttribute('aria-pressed', String(stepper.hidden));
-    label.textContent = stepper.hidden ? 'Unlimited' : 'Turns';
-    updateOptions();
-  };
+  for (const preset of presets) {
+    preset.onclick = () => {
+      stepper.hidden = preset === unlimited && !stepper.hidden;
+      if (preset !== unlimited) count.value = preset.value;
+      updateOptions();
+    };
+  }
   start.onclick = () => {
     if (!stepper.hidden && !count.validity.valid) return;
     panel.hidePopover();

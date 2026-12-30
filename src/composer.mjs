@@ -60,30 +60,23 @@ export function mountComposer(slot) {
         </div>
       </div>
       <div class="ac-footer">
+        <span>Custom turns</span>
         <div class="ac-stepper">
           <button type="button" aria-label="Fewer turns">−</button>
-          <input type="number" min="1" max="${Number.MAX_SAFE_INTEGER}" value="3" required
+          <input type="number" enterkeyhint="done" min="1" max="${Number.MAX_SAFE_INTEGER}" value="3" required
                  aria-label="Auto-send turn count" form="autocomplet3-detached-controls">
           <button type="button" aria-label="More turns">+</button>
         </div>
-        <span class="ac-unit"></span>
-        <button type="button" class="ac-start" aria-label="Start auto-send">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-               stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M6 4.5a1 1 0 0 1 1.5-.86l13 7.5a1 1 0 0 1 0 1.72l-13 7.5A1 1 0 0 1 6 19.5Z"/></svg>
-          Start
-        </button>
       </div>
     </div>`;
   const trigger = slot.querySelector('.ac-trigger');
   const status = trigger.querySelector('span');
   const panel = slot.querySelector('[popover]');
   const presets = panel.querySelectorAll('.ac-presets button');
-  const unit = panel.querySelector('.ac-unit');
   const stepper = panel.querySelector('.ac-stepper');
   const [less, more] = stepper.querySelectorAll('button');
   const count = stepper.querySelector('input');
   const unlimited = panel.querySelector('.ac-unlimited');
-  const start = panel.querySelector('.ac-start');
   const observer = new MutationObserver(advance);
   let remaining = 0;
   let lastAttempt;
@@ -100,15 +93,8 @@ export function mountComposer(slot) {
   }
 
   function updateOptions() {
-    const value = stepper.hidden ? Infinity : count.valueAsNumber;
-    for (const preset of presets) {
-      const selected = preset === unlimited ? stepper.hidden : Number(preset.value) === value;
-      preset.setAttribute('aria-pressed', String(selected));
-    }
-    unit.textContent = stepper.hidden ? 'Unlimited' : value === 1 ? 'turn' : 'turns';
     less.disabled = !count.validity.valid || count.valueAsNumber <= 1;
     more.disabled = !count.validity.valid || count.valueAsNumber >= Number.MAX_SAFE_INTEGER;
-    start.disabled = !stepper.hidden && !count.validity.valid;
   }
 
   function cancelPending() {
@@ -181,7 +167,6 @@ export function mountComposer(slot) {
   };
   panel.ontoggle = () => {
     if (!panel.matches(':popover-open') || !trigger.matches(':focus-visible')) return;
-    if (stepper.hidden) return unlimited.focus();
     count.focus({ preventScroll: true });
     count.select();
   };
@@ -189,26 +174,22 @@ export function mountComposer(slot) {
     event.stopPropagation();
     if (event.key === 'Enter' && event.target === count) {
       event.preventDefault();
-      if (!event.repeat && !event.isComposing) start.click();
+      if (!event.repeat && !event.isComposing && count.validity.valid) begin(count.valueAsNumber);
     }
   };
   count.oninput = updateOptions;
-  less.onclick = () => { count.stepDown(); updateOptions(); };
-  more.onclick = () => { count.stepUp(); updateOptions(); };
+  less.onclick = () => { count.stepDown(); updateOptions(); count.focus(); };
+  more.onclick = () => { count.stepUp(); updateOptions(); count.focus(); };
   for (const preset of presets) {
-    preset.onclick = () => {
-      stepper.hidden = preset === unlimited && !stepper.hidden;
-      if (preset !== unlimited) count.value = preset.value;
-      updateOptions();
-    };
+    preset.onclick = () => begin(preset === unlimited ? Infinity : Number(preset.value));
   }
-  start.onclick = () => {
-    if (!stepper.hidden && !count.validity.valid) return;
+
+  function begin(limit) {
     panel.hidePopover();
     trigger.focus({ preventScroll: true });
     activeThreads.get(scope)?.();
     activeThreads.set(scope, stop);
-    remaining = stepper.hidden ? Infinity : count.valueAsNumber;
+    remaining = limit;
     updateTrigger();
     observer.observe(form, {
       subtree: true,
@@ -219,7 +200,8 @@ export function mountComposer(slot) {
       ],
     });
     advance();
-  };
+  }
+
   updateOptions();
   updateTrigger();
   form.addEventListener('beforeinput', cancelPending, true);

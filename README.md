@@ -1,5 +1,7 @@
 # ![T3 AutoComplete²](assets/banner.png)
 
+*Your Tab key has never been more grateful.*
+
 T3 AutoComplete² accepts T3 Code’s **Tab** suggestion and sends it as your next message. Choose a turn limit or let it run until you stop it.
 
 ## Install

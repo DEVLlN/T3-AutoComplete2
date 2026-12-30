@@ -12,6 +12,24 @@ export function messageId(id) {
 const maxTurns = 9_999_999;
 const command = /^\/(autocomplete|autocomp|ac)(?=\s|$)/i;
 
+// Both the local composer and the optional host parse the same commands.
+export function parseCommand(text) {
+  const input = text.trim();
+  const match = command.exec(input);
+  if (!match) return;
+  const action = input.slice(match[0].length).trim().toLowerCase();
+  if (!action) return { type: 'toggle' };
+  if (action === 'stop') return { type: 'stop' };
+  if (['inf', 'infinity', 'infinite', '∞', 'unlimited'].includes(action)) {
+    return { type: 'start', limit: Infinity };
+  }
+  const limit = Number(action);
+  if (!/^\d+$/.test(action) || limit < 1 || limit > maxTurns) {
+    return { type: 'error', message: 'Enter a whole number from 1 to 9,999,999, inf or stop.' };
+  }
+  return { type: 'start', limit };
+}
+
 export function slashItem(formRef, query) {
   // Keep one menu entry, with an exact match for either short spelling.
   const name = command.exec('/' + query)?.[1].toLowerCase() ?? 'autocomplete';
@@ -24,24 +42,18 @@ export function slashItem(formRef, query) {
 
 // Return a local result in T3's submission format, or defer to normal Send.
 export function submitCommand(form, text, replace, attached, event, toast) {
-  const input = text.trim();
-  const match = command.exec(input);
-  if (!match) return;
+  const action = parseCommand(text);
+  if (!action) return;
   event?.preventDefault();
-  const action = input.slice(match[0].length).trim().toLowerCase();
-  const unlimited = ['inf', 'infinity', 'infinite', '∞', 'unlimited'].includes(action);
-  const limit = unlimited ? Infinity : Number(action);
   const control = commands.get(form);
   let validationMessage = null;
   if (!control) validationMessage = 'Open an existing thread to use auto-send.';
-  else if (attached) validationMessage = 'Remove attached context to use ' + match[0] + '.';
-  else if (action && action !== 'stop' && !unlimited &&
-    (!/^\d+$/.test(action) || limit < 1 || limit > maxTurns)) {
-    validationMessage = 'Enter a whole number from 1 to 9,999,999, inf or stop.';
-  } else if (replace(0, text.length, '', { expectedText: text, focusEditorAfterReplace: false })) {
-    if (!action) control.toggle();
-    else if (action === 'stop') control.stop();
-    else control.begin(limit);
+  else if (attached) validationMessage = 'Remove attached context to use auto-send.';
+  else if (action.type === 'error') validationMessage = action.message;
+  else if (replace(0, text.length, '', { expectedText: text, focusEditorAfterReplace: false })) {
+    if (action.type === 'toggle') control.toggle();
+    else if (action.type === 'stop') control.stop();
+    else control.begin(action.limit);
   }
   if (validationMessage) toast.add({ type: 'warning', title: validationMessage });
   return { didDispatch: false, validationMessage: null };

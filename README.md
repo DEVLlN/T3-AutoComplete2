@@ -49,12 +49,31 @@ In an existing thread, type `/` and tap **/autocomplete**. The shortcuts `/ac` a
 | `/ac inf`, `/ac infinity`, `/ac infinite` | Continue until stopped. `∞` and `unlimited` also work |
 | `/ac stop` | Stop auto-send |
 
-Commands run locally. On mobile, open the frontend built with T3 AutoComplete². Selecting it on a desktop does not install it on a separate mobile client.
+The custom frontend handles these commands locally. For a paired phone using the standard T3 client, run the optional host below.
+
+## Paired phones and stock clients
+
+On macOS, launch T3’s server from this repository. Use the name of your installed app. The following example enables T3’s LAN access for devices on a trusted network.
+
+```sh
+node host.mjs "/Applications/T3 Code.app" --lan
+```
+
+1. Keep the Mac awake and the terminal running. Use the pairing details T3 prints to connect to **this host** with permission to operate threads. A phone paired only to your usual desktop server won’t see the extension.
+2. Configure your provider and enable **Suggest next prompt** on this host. Open an existing thread and send a normal prompt.
+3. During a reply or when a Tab suggestion is ready, type `/ac 10` and send it. You can close the phone once the host accepts the command. Stock clients don’t add a menu or counter.
+4. Send `/ac stop` in the same thread to prevent further sends. The current reply can finish. Sending a regular message, stopping the thread or restarting the host also ends auto-send.
+
+The aliases, counts and unlimited options above work on the host. A bare `/ac` stops auto-send. Each send uses the thread’s model and permissions and can incur charges. The host waits for provider suggestions and cannot see unsent drafts on other devices. Use one auto-send session per thread.
+
+The launcher loads the extension in memory and leaves the installed app unchanged. It defaults to a separate profile in `~/.t3-autocomplete` unless you set `T3CODE_HOME` or pass `--base-dir`. Never run two servers against the same profile. Omit `--lan` for local use. Press **Ctrl+C** to shut down.
 
 ## Compatibility
 
 The builder adds T3 AutoComplete² to a copy of your frontend. It requires T3’s native composer, suggestion and Send controls. Custom builds must be self-contained, with `index.html` at the root and no symlinks.
 
 Fixed turns and Unlimited were tested in T3 Nightly `0.1.16-nightly.20261211.6081` with Codex running GPT-6.3 Astra. The builder was also verified with T3 Nightly `0.1.19-nightly.20261227.6898` and T3DotCode `v1.8.0` for that version.
+
+The host was tested on macOS with `0.1.16-nightly.20261211.6081` and a paired stock web client. Two automatic turns completed after disconnecting. The native phone app hasn’t been tested. The host depends on T3’s server internals and checks for compatible modules at startup.
 
 After updating T3 or your custom frontend, build from the updated original into a new folder and select it in T3.

@@ -13,8 +13,7 @@ const maxTurns = 9_999_999;
 const command = /^\/(autocomplete|autocomp|ac)(?=\s|$)/i;
 const skill = /^(?:\$autocomplete|\/skill:autocomplete)(?=\s|$)/i;
 
-// The local composer and the optional host parse the same slash commands.
-export function parseCommand(text) {
+function parseCommand(text) {
   const input = text.trim();
   const match = command.exec(input);
   if (!match) return;

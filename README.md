@@ -67,28 +67,6 @@ Anyone who can send messages to that thread from a paired client can request a r
 
 Tested with two clients connected to the same Nightly desktop server. The stock web client at phone size started a run and disconnected before both automatic sends. Native iOS and Android apps remain unverified.
 
-<details>
-<summary>Alternative for stock clients without an open desktop frontend</summary>
-
-On macOS, launch T3’s server from this repository. Use the name of your installed app. The following example enables T3’s LAN access for devices on a trusted network.
-
-```sh
-node host.mjs "/Applications/T3 Code.app" --lan
-```
-
-1. Keep the Mac awake and the terminal running. Use the pairing details T3 prints to connect to **this host** with permission to operate threads. A phone paired only to your usual desktop server won’t see the extension.
-2. Configure your provider and enable **Suggest next prompt** on this host. Open an existing thread and send a normal prompt.
-3. During a reply or when a Tab suggestion is ready, type `/ac 10` and send it. You can close the phone once the host accepts the command. Stock clients don’t add a menu or counter.
-4. Send `/ac stop` in the same thread to prevent further sends. The current reply can finish. Sending a regular message, stopping the thread or restarting the host also ends auto-send.
-
-The aliases, counts and unlimited options above work on the host. A bare `/ac` stops auto-send. Each send uses the thread’s model and permissions and can incur charges. The host waits for provider suggestions and cannot see unsent drafts on other devices. Use one auto-send session per thread.
-
-The launcher loads the extension in memory and leaves the installed app unchanged. It defaults to a separate profile in `~/.t3-autocomplete` unless you set `T3CODE_HOME` or pass `--base-dir`. Never run two servers against the same profile. Omit `--lan` for local use. Press **Ctrl+C** to shut down.
-
-The separate host was tested on macOS with `0.1.16-nightly.20261211.6081` and a paired stock web client. It depends on T3’s server internals and checks for compatible modules at startup.
-
-</details>
-
 ## Compatibility
 
 The builder adds T3 AutoComplete² to a copy of your frontend. It requires T3’s native composer, suggestion and Send controls. Custom builds must be self-contained, with `index.html` at the root and no symlinks.

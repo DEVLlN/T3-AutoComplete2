@@ -10,7 +10,7 @@
 **T3 AutoComplete² sends T3 Code’s Tab suggestions for you.** Type `/ac 2` to send the next two suggestions and leave the third for you. Choose a different limit or let it run until you stop it.
 
 <p align="center">
-  <img src="assets/demo.webp" width="560" alt="The /ac 2 command sends two suggested prompts about keyboard shortcuts and their tests, then stops.">
+  <img src="assets/demo.webp" width="560" alt="Two suggested prompts are sent and marked with a Tab icon. The third stays in the composer.">
 </p>
 
 Switch chats while a run continues in its original thread. The custom frontend uses T3’s suggestions, provider, permissions and billing. No separate server, API key or background service is required.
@@ -57,7 +57,7 @@ Use `/ac`, `/autocomp` or `/autocomplete` with any whole number from **1 to 9,99
 > [!IMPORTANT]
 > A visible suggestion can send immediately. Each send starts a normal provider turn and can use credits or trigger tools under the thread’s current permissions. Stopping auto-send leaves the current reply running.
 
-Auto-sent messages have a thin solid outline and a small repeat icon. Queued messages keep T3’s dashed outline.
+Auto-sent messages have a thin solid outline and a small Tab icon (⇥). Queued messages keep T3’s dashed outline.
 
 The frontend waits if T3 offers no suggestion, if you have a draft or if context is attached. Return to the original thread to see the remaining count or stop the run. Reloading or quitting the frontend ends all runs.
 

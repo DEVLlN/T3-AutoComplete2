@@ -10,6 +10,8 @@
 | T3 Nightly `0.1.19-nightly.20261227.6898` | Frontend build |
 | T3DotCode `v1.8.0` for that Nightly | Composer patch against the custom frontend |
 
+For background sends, Nightly 0.1.16 was checked with an isolated, read-only client using simulated commands and suggestions. Sends were intercepted before provider dispatch. The live provider checks above covered the original foreground behavior.
+
 T3 AutoComplete² depends on T3’s native composer, Tab suggestion, thread data and Send controls. Custom frontends must be self-contained, with an `index.html` at the root and no symlinks.
 
 ## Installation
@@ -24,12 +26,13 @@ T3 AutoComplete² depends on T3’s native composer, Tab suggestion, thread data
 
 **The counter stays still.** Check that the current environment has **Suggest next prompt** enabled. Clear or save any draft and remove attachments. Wait for T3 to offer a suggestion and make the normal Send button available. The frontend cannot generate a suggestion on its own.
 
-**A paired command gets a reply but the counter never appears.** Confirm the desktop and paired client are in the same thread and environment. Open that thread on the desktop before sending a standalone command such as `$autocomplete 2`. The desktop ignores historical messages when the composer opens. A model reply alone cannot confirm that auto-send started.
+**A paired command gets a reply but the counter never appears.** Check that the custom desktop frontend was connected to the same environment before you sent the command. Open the target thread to see its counter. Commands from before the connection are ignored. A model reply alone cannot confirm that auto-send started.
 
 **You need to stop immediately.** Click the desktop counter or enter `/ac stop`. Use T3’s own interrupt control if you also want to cancel a reply already in progress.
 
 ## What gets installed
 
-- [The builder](../build.mjs) copies the web client, patches the composer bundle in the output directory and adds an import map. It does not rewrite the installed app.
+- [The builder](../build.mjs) copies the web client, patches the composer and thread data bundles in the output directory and adds an import map. It does not rewrite the installed app.
 - [The composer](../src/composer.mjs) manages the per-thread counter, accepts native suggestions and marks automatic sends in the message ID. [The stylesheet](../src/composer.css) uses that marker to distinguish them in chat.
+- [Background handling](../src/background.mjs) watches T3’s thread updates. When you switch away, it checks the original thread’s draft and latest completed run before sending through T3’s native turn command. Runs stay in memory.
 - [The skill](../skills/autocomplete/SKILL.md) contains Markdown instructions. The open desktop frontend reads new user commands from T3’s thread data. The skill has no executable helper or independent access to Tab suggestions.

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { closeSync, constants, lstatSync, openSync, readSync } from 'node:fs';
-import { copyFile, cp, lstat, mkdir, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises';
+import { copyFile, cp, lstat, mkdir, readFile, readdir, realpath, rename, rm, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
@@ -47,11 +47,8 @@ function patchComposer(source, moduleFile) {
     /\{composerDraftTarget:[$\w]+,environmentId:([$\w]+),canOperateThread:([$\w]+),[^{}]+?routeKind:([$\w]+),[^{}]+?activeThreadId:([$\w]+),activeThread:([$\w]+),activeThreadRuns:/g,
     'thread binding');
   const [, environmentId, canOperate, routeKind, threadId, activeThread] = binding;
-  // Use T3's structured thread data so quoted text and agent replies cannot
-  // activate a skill. The composer already receives the runs from this object.
-  const [runs, projection] = onlyMatch(source,
-    /activeThreadRuns:([$\w]+)\?\.runs\?\?[$\w]+,/g, 'thread projection');
-
+  const [, dismissed, dismissalKey] = onlyMatch(source,
+    /([\w$]+)=new Set\(\1\)\.add\(([\w$]+)\([\w$]+,[\w$]+\.runId\)\)/g, 'dismissed suggestions');
   // T3 emits either an inline Tab handler or a call to its handler factory.
   const [suggestionProps, handler] = onlyMatch(source,
     /"aria-label":[$\w]+\(\{\$_hash:`[^`]+`,\$_tree:`Use suggested prompt`\}\),[^{}]*?onClick:([^{}]+|\(\)=>\{[^{}]+\}),children:\[/g,
@@ -121,9 +118,7 @@ function patchComposer(source, moduleFile) {
     /(?:let |,)([$\w]+)=[$\w]+&&[^,;]+\.length===0,[$\w]+=\(0,([$\w]+)\.useRef\)\(null\)/g, 'mobile footer');
   if (mobileFlag !== collapsed) throw Error('Unsupported mobile composer.');
   const [, skills] = onlyMatch(composer, /selectedProviderSkills:([$\w]+),/g, 'provider skills');
-  source = source.replace(runs, () => `autoProjection:${projection},${runs}`)
-    .replace(binding[0], () => `{autoProjection:__acProjection,${binding[0].slice(1)}`);
-  const sync = `(0,${react}.useLayoutEffect)(()=>{__acSkill(${formRef}.current,__acProjection,${skills})})`;
+  const sync = `(0,${react}.useLayoutEffect)(()=>{__acSkill(${formRef}.current,${skills})})`;
   source = source.replace(layout, () => layout.replace(`${collapsed}=`, () =>
     `[__acPinned,__acPin]=(0,${react}.useState)(false),[__acMount]=(0,${react}.useState)(()=>node=>__autoCompleT3Mount(node,__acPin)),__acSync=${sync},${collapsed}=!__acPinned&&`));
   const slot = `${scope}&&(0,${jsx}.jsx)("div",{ref:__acMount},${scope})`;
@@ -143,6 +138,7 @@ function patchComposer(source, moduleFile) {
   if (!source.includes(`messageId:${id},role:\`user\`,attachments:`)) throw Error('Unsupported T3 message ID.');
   source = source.replace(allocation, () => allocation.replace(generate, () => `__autoCompleT3Id(${generate})`));
   return `import {
+    bindDismissals as __acDismissals,
     messageId as __autoCompleT3Id,
     receiveSkill as __acSkill,
     slashItem as __autoCompleT3Item,
@@ -150,7 +146,43 @@ function patchComposer(source, moduleFile) {
     registerSuggestion as __autoCompleT3Suggestion,
     mountComposer as __autoCompleT3Mount,
     recordDispatch as __autoCompleT3Dispatch
-  } from "./${moduleFile}";\n${source}`;
+  } from "./${moduleFile}";
+  __acDismissals((env, run) => ${dismissed}.has(${dismissalKey}(env, run)));
+  ${source}`;
+}
+
+// Resolve the same stores used by ChatView, even before a thread has been opened.
+function chatImport(source, name) {
+  const alias = name.replaceAll('$', () => '\\$');
+  const [, key, file] = onlyMatch(source,
+    new RegExp('import\\{[^{}]*?([\\w$]+) as ' + alias + '(?=[,}])[^{}]*\\}from"\\./([\\w-]+\\.js)"', 'g'),
+    'import for ' + name);
+  return { key, file };
+}
+
+async function patchRuntime(folder, chat, background) {
+  const [, suggestions] = onlyMatch(chat, /([\w$]+)\.v2\.promptSuggestion\(/g, 'suggestion stream');
+  const draftNames = new Set([...chat.matchAll(/([\w$]+)\.getState\(\)\.getComposerDraft\(/g)].map(m => m[1]));
+  if (draftNames.size !== 1) throw Error('Unsupported T3 draft store.');
+  const drafts = chatImport(chat, [...draftNames][0]);
+  const { file } = chatImport(chat, suggestions);
+  const source = await readFile(join(folder, file), 'utf8');
+  const [, registry] = onlyMatch(source, /([\w$]+)\.get\([\w$]+\.threadShellsAtom\)/g, 'thread registry');
+  const [, details] = onlyMatch(source, /([\w$]+)\.threadAtom\(/g, 'thread details');
+  const [, turn] = onlyMatch(source, /([\w$]+)=[\w$]+\([\w$]+,[\w$]+\.snapshotAtom,(?:[\w$]+\.statusAtom,)?[\w$]+\.commandHistoryAtom\)/g, 'turn commands');
+  const [, orchestration, shells] = onlyMatch(source, /([\w$]+)=[\w$]+\([\w$]+,\{shellState:([\w$]+)\.stateValueAtom\}\)/g, 'thread stream');
+  const [, config] = onlyMatch(source, /return [\w$]+\(([\w$]+)\.serverConfigsAtom\)/g, 'server configs');
+  const [, execute] = onlyMatch(source, /([\w$]+)\([\w$]+,[\w$]+\.refreshStatus,\{environmentId:/g, 'command executor');
+  const patched = source + `
+import { ${drafts.key} as __acDrafts } from "./${drafts.file}";
+import { connectBackground as __acConnect } from "./${background}";
+queueMicrotask(() => __acConnect({
+  registry:${registry}, details:${details}, shells:${shells}, config:${config},
+  turn:${turn}, orchestration:${orchestration}, execute:${execute}, drafts:__acDrafts
+}));`;
+  const name = 'autocomplet3-runtime-' + createHash('sha256').update(patched).digest('hex').slice(0, 16) + '.js';
+  await writeFile(join(folder, name), patched, { flag: 'wx' });
+  return { [`/assets/${file}`]: `/assets/${name}` };
 }
 
 // T3 bundles its desktop client in an Electron ASAR. Only copy the web client.
@@ -202,9 +234,17 @@ async function installSkill() {
   // a link at the destination, even if the link points to a directory.
   const existing = lstatSync(folder, { throwIfNoEntry: false });
   if (existing && (!existing.isDirectory() || (await readdir(folder)).length)) {
-    if (existing.isDirectory() && lstatSync(target, { throwIfNoEntry: false })?.isFile() &&
-        source.equals(await readFile(target))) {
+    const installed = existing.isDirectory() && lstatSync(target, { throwIfNoEntry: false })?.isFile()
+      ? await readFile(target) : null;
+    if (installed && source.equals(installed)) {
       process.stderr.write(`AutoComplete² skill already installed at ${target}\n`);
+    } else if (installed && createHash('sha256').update(installed).digest('hex') ===
+        '14bbb7002242ce23aa55de4a85958f56f20655e0d2908eba983bb5800881ce6a') {
+      // The previous release told paired users to keep the same chat open.
+      const next = target + '.' + process.pid;
+      await writeFile(next, source, { flag: 'wx', mode: 0o600 });
+      await rename(next, target);
+      process.stderr.write(`Updated AutoComplete² skill at ${target}\n`);
     } else {
       console.warn(`Skipped skill installation. Left existing path unchanged at ${folder}`);
     }
@@ -256,16 +296,22 @@ async function build(base, output, includeSkill) {
       throw Error('Select the original frontend to build a new copy.');
     }
     const [head] = onlyMatch(html, /<head(?:\s[^>]*)?>/gi, 'document head');
-    const [script, style] = await Promise.all([
+    const [script, style, background] = await Promise.all([
       readFile(new URL('./src/composer.mjs', import.meta.url)),
       readFile(new URL('./src/composer.css', import.meta.url)),
+      readFile(new URL('./src/background.mjs', import.meta.url), 'utf8'),
     ]);
     // Electron can reuse a module across frontend switches at the same t3code:// origin.
     // Redirect all static and dynamic imports before T3 loads its first module.
-    const assets = 'autocomplet3-squared-' + createHash('sha256').update(script).update(style).digest('hex').slice(0, 16);
+    const assets = 'autocomplet3-squared-' + createHash('sha256').update(script).update(style).update(background).digest('hex').slice(0, 16);
     const patchedSource = patchComposer(source, assets + '.js');
     const patchedFile = 'autocomplet3-chat-' + createHash('sha256').update(patchedSource).digest('hex').slice(0, 16) + '.js';
-    const imports = { [`/assets/${chunks[0]}`]: `/assets/${patchedFile}` };
+    const worker = assets + '-background.js';
+    const imports = {
+      [`/assets/${chunks[0]}`]: `/assets/${patchedFile}`,
+      ...await patchRuntime(assetsPath, source, worker),
+    };
+    await writeFile(join(assetsPath, worker), background.replace('./composer.mjs', './' + assets + '.js'), { flag: 'wx' });
     await writeFile(join(assetsPath, patchedFile), patchedSource, { flag: 'wx' });
     await writeFile(join(assetsPath, assets + '.js'), script, { flag: 'wx' });
     await writeFile(join(assetsPath, assets + '.css'), style, { flag: 'wx' });

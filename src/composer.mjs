@@ -1,7 +1,27 @@
 const suggestions = new WeakMap();
-const activeThreads = new Map();
 const commands = new WeakMap();
 let dispatching;
+export const activeThreads = new Map();
+export const mounted = new Map();
+export const changes = new EventTarget();
+export let isDismissed = () => false;
+
+export function bindDismissals(check) {
+  isDismissed = check;
+}
+
+export function setRun(scope, job) {
+  if (job) activeThreads.set(scope, job);
+  else activeThreads.delete(scope);
+  mounted.get(scope)?.sync();
+  changes.dispatchEvent(new CustomEvent('change', { detail: scope }));
+}
+
+export function accepted(scope, job) {
+  if (activeThreads.get(scope) !== job) return;
+  if (--job.remaining === 0) setRun(scope, null);
+  else mounted.get(scope)?.updateTrigger();
+}
 
 // Only the native Send click below runs in this scope. Keep T3's unique ID
 // and carry the marker across reloads without changing the prompt.
@@ -30,38 +50,26 @@ function parseCommand(text) {
   return { type: 'start', limit };
 }
 
-// The first snapshot is history. Track messages because T3 can deliver a
-// paired command as steering within an existing run.
-export function receiveSkill(form, projection, skills) {
+export function isSkill(item) {
+  return item.name === 'autocomplete' && item.enabled !== false &&
+    item.description?.includes('T3 AutoComplete²');
+}
+
+export function receiveSkill(form, skills) {
   const control = commands.get(form);
-  if (!control || !projection) return;
-  const { messages, runs, thread } = projection;
-  if (thread.id !== control.threadId) return;
-  control.skillEnabled = skills.some(item => item.name === 'autocomplete' &&
-    item.enabled !== false && item.description?.includes('T3 AutoComplete²'));
-  const run = runs.at(-1);
-  if (!run) return;
-  const aborted = ['failed', 'interrupted', 'cancelled', 'canceled'].includes(run.status);
-  if (control.remoteRun && (!control.skillEnabled || aborted)) control.stop();
-  const message = messages.findLast(item => item.role === 'user');
-  const previous = control.lastUser;
-  if (!message || message.id === previous?.id || message.runId !== run.id) return;
-  if (previous && message.createdAt < previous.createdAt) return;
-  control.lastUser = { id: message.id, createdAt: message.createdAt };
-  if (!previous || aborted) return;
-  if (message.id.startsWith('autocomplet3-')) {
-    if (control.remoteRun) control.remoteRun = run.id;
-    return;
-  }
-  // A manual turn takes over from a paired run, including a new stop request.
-  if (control.remoteRun) control.stop();
-  if (!control.skillEnabled || message.createdBy !== 'user' || !['mobile', 'web'].includes(message.creationSource) ||
+  if (control) control.skillEnabled = skills.some(isSkill);
+}
+
+export function pairedCommand(message) {
+  if (message.createdBy !== 'user' || !['mobile', 'web'].includes(message.creationSource) ||
       message.senderThreadId || message.scheduledTaskId || message.notification || message.linkedSender ||
       message.attachments.length || message.context?.records?.length || message.context?.guest ||
       !skill.test(message.text.trim())) return;
-  const action = parseCommand(message.text.trim().replace(skill, '/autocomplete'));
-  if (action.type === 'stop') control.stop();
-  else if (action.type === 'start') control.begin(action.limit, run.id);
+  return parseCommand(message.text.trim().replace(skill, '/autocomplete'));
+}
+
+export function canSend(text) {
+  return text?.trim() && !command.test(text.trim()) && !skill.test(text.trim());
 }
 
 export function slashItem(formRef, query) {
@@ -176,11 +184,11 @@ export function mountComposer(slot, pin) {
   const unlimited = panel.querySelector('.ac-unlimited');
   const start = panel.querySelector('.ac-start');
   const observer = new MutationObserver(advance);
-  let remaining = 0;
-  let lastAttempt;
+  let job;
   let pending;
 
   function updateTrigger() {
+    const remaining = job?.remaining ?? 0;
     pin(remaining > 0 || panel.matches(':popover-open'));
     const limit = remaining === Infinity ? 'unlimited' : `${remaining} left`;
     const description = remaining ? `Stop auto-send (${limit})` : 'Auto-send suggestions';
@@ -210,24 +218,16 @@ export function mountComposer(slot, pin) {
   }
 
   function stop() {
-    observer.disconnect();
-    control.remoteRun = null;
-    if (activeThreads.get(scope) === stop) activeThreads.delete(scope);
-    cancelPending();
-    remaining = 0;
-    updateTrigger();
+    setRun(scope, null);
   }
 
   function advance() {
-    if (!remaining) return;
-    if (scope !== form.dataset.autocomplet3Thread || !visible(slot)) {
-      stop();
-      return;
-    }
+    if (!job || job.sending || mounted.get(scope) !== control ||
+        scope !== form.dataset.autocomplet3Thread || !visible(slot)) return;
     // The build exposes a run only while T3 considers the suggestion eligible.
     const run = form.dataset.autocomplet3Run;
     if (pending && pending.run !== run) cancelPending();
-    if (!run || (control.remoteRun && control.remoteRun !== run)) return;
+    if (!run || (job.remoteRun && job.remoteRun !== run)) return;
 
     const submit = ordinarySend(form);
     if (pending) {
@@ -238,13 +238,12 @@ export function mountComposer(slot, pin) {
       if (!submit || submit.matches(':disabled,[aria-disabled="true"]')) return;
 
       cancelPending();
+      const current = job;
       dispatching = {
         form,
         accept() {
           dispatching = undefined;
-          remaining -= 1;
-          if (remaining === 0) stop();
-          else updateTrigger();
+          accepted(scope, current);
         },
       };
       try {
@@ -256,14 +255,14 @@ export function mountComposer(slot, pin) {
     }
 
     // An enabled Send with a blank draft means there's already content to send.
-    if (!submit?.disabled || run === lastAttempt) return;
+    if (!submit?.disabled || run === job.lastAttempt) return;
     const button = form.querySelector('button[data-autocomplet3-suggestion]');
     const suggestion = suggestions.get(button);
-    if (!suggestion?.text.trim() || command.test(suggestion.text.trim()) || skill.test(suggestion.text.trim()) ||
+    if (!canSend(suggestion?.text) ||
         suggestion.readDraft() !== '' || !visible(button) ||
         button.matches(':disabled,[aria-disabled="true"]')) return;
 
-    lastAttempt = run;
+    job.lastAttempt = run;
     pending = { ...suggestion, run, timeout: setTimeout(cancelPending, 1500) };
     button.click();
     // Native Tab updates the draft ref synchronously. React enables Send on commit.
@@ -272,7 +271,7 @@ export function mountComposer(slot, pin) {
 
   trigger.popoverTargetElement = panel;
   trigger.onclick = event => {
-    if (!remaining) return;
+    if (!job) return;
     event.preventDefault();
     stop();
   };
@@ -283,7 +282,7 @@ export function mountComposer(slot, pin) {
     updateOptions(false);
   };
   panel.ontoggle = () => {
-    pin(remaining > 0 || panel.matches(':popover-open'));
+    pin(!!job || panel.matches(':popover-open'));
     if (!panel.matches(':popover-open') || !trigger.matches(':focus-visible')) return;
     count.focus({ preventScroll: true });
     count.select();
@@ -308,14 +307,18 @@ export function mountComposer(slot, pin) {
     };
   }
 
-  function begin(limit, remoteRun) {
+  function begin(limit) {
     panel.hidePopover();
-    if (!remoteRun) trigger.focus({ preventScroll: true });
-    activeThreads.get(scope)?.();
-    control.remoteRun = remoteRun;
-    activeThreads.set(scope, stop);
-    remaining = limit;
+    trigger.focus({ preventScroll: true });
+    setRun(scope, { remaining: limit, lastAttempt: job?.lastAttempt });
+  }
+
+  function sync() {
+    observer.disconnect();
+    cancelPending();
+    job = activeThreads.get(scope);
     updateTrigger();
+    if (!job) return;
     observer.observe(form, {
       subtree: true,
       childList: true,
@@ -327,16 +330,22 @@ export function mountComposer(slot, pin) {
     advance();
   }
 
-  const control = { begin, stop, threadId: JSON.parse(scope)[1], toggle: () => trigger.click() };
+  const control = { begin, stop, sync, updateTrigger, advance, toggle: () => trigger.click() };
   commands.set(form, control);
-  updateTrigger();
+  mounted.set(scope, control);
+  sync();
   form.addEventListener('beforeinput', cancelPending, true);
   form.addEventListener('drop', cancelPending, true);
   form.addEventListener('paste', cancelPending, true);
   return () => {
     commands.delete(form);
     panel.ontoggle = null;
-    stop();
+    observer.disconnect();
+    cancelPending();
+    if (mounted.get(scope) === control) {
+      mounted.delete(scope);
+      changes.dispatchEvent(new CustomEvent('change', { detail: scope }));
+    }
     pin(false);
     form.removeEventListener('beforeinput', cancelPending, true);
     form.removeEventListener('drop', cancelPending, true);

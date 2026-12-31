@@ -13,7 +13,7 @@
   <img src="assets/demo.webp" width="560" alt="The /ac 2 command sends two suggested prompts about keyboard shortcuts and their tests, then stops.">
 </p>
 
-The custom frontend uses T3’s own suggestion and Send controls. It runs in the open thread with your existing provider, permissions and billing. No separate server, API key or background service is required.
+Switch chats while a run continues in its original thread. The custom frontend uses T3’s suggestions, provider, permissions and billing. No separate server, API key or background service is required.
 
 ## Install
 
@@ -33,7 +33,7 @@ Use the exact name of your installed app. On Windows or Linux, pass the path to 
 node build.mjs "/path/to/Frontend" ./dist
 ```
 
-The [builder](build.mjs) creates a separate copy and installs the [paired-device skill](skills/autocomplete/SKILL.md) in your local Codex profile. It preserves the original frontend and existing skills. Append `--no-skill` to skip skill installation.
+The [builder](build.mjs) creates a separate copy and installs the [paired-device skill](skills/autocomplete/SKILL.md) in your local Codex profile. It preserves the original frontend and updates only an unmodified copy of the previous bundled skill. Append `--no-skill` to skip skill installation.
 
 1. Save your drafts. In T3 Code, choose **View → Use Custom Frontend…** and select the output folder printed by the builder.
 2. Review the prompt and choose **Trust and Use**.
@@ -59,11 +59,11 @@ Use `/ac`, `/autocomp` or `/autocomplete` with any whole number from **1 to 9,99
 
 Auto-sent messages have a thin solid outline and a small repeat icon. Queued messages keep T3’s dashed outline.
 
-The frontend waits if T3 offers no suggestion, if you have a draft or if context is attached. Switching threads or reloading ends the run.
+The frontend waits if T3 offers no suggestion, if you have a draft or if context is attached. Return to the original thread to see the remaining count or stop the run. Reloading or quitting the frontend ends all runs.
 
 ## Paired devices
 
-Keep the same thread open in **one desktop window** with an empty composer. From a standard T3 client paired to that environment, select **/skill:autocomplete** and enter a count, or type the command directly.
+Keep **one desktop window** running T3 AutoComplete², awake and connected. On your paired device, open the thread you want to control. The desktop can show a different chat. Select **/skill:autocomplete** and enter a count, or type a command directly.
 
 | Paired command | Action |
 | --- | --- |
@@ -71,9 +71,9 @@ Keep the same thread open in **one desktop window** with an empty composer. From
 | `$autocomplete inf` | Run until stopped |
 | `$autocomplete stop` | Stop automatic sends |
 
-Once the desktop counter appears, you can close the paired client. The desktop must stay awake with the thread open. A new manual message ends a paired run.
+Once T3 receives your command, you can close the paired client. A new manual message in that thread ends a paired run. Commands sent while the desktop is disconnected won’t replay when it reconnects.
 
-Desktop slash commands run locally. **Paired commands go through the model**, so even a stop request can use a turn. The limit counts only the automatic follow-ups. Anyone who can send messages to that thread from a paired client can request a run while the skill is enabled.
+Desktop slash commands run locally. **Paired commands go through the model**, so even a stop request can use a turn. The limit counts only the automatic follow-ups. While the skill is enabled, paired users can request runs in any existing thread they can message in a connected environment, including chats you aren’t viewing.
 
 Tested with a paired web client at phone size. Native iOS and Android apps remain unverified.
 

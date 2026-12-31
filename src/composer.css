@@ -1,7 +1,6 @@
 .autocomplet3-controls {
   anchor-scope: --ac-trigger;
   flex: none;
-  color: var(--muted-foreground);
   font-size: 0.8125rem;
   font-variant-numeric: tabular-nums;
 
@@ -28,12 +27,7 @@
   }
 
   & .ac-trigger { anchor-name: --ac-trigger; height: 1.75rem; }
-  & .ac-trigger::before {
-    content: "";
-    width: 20px;
-    height: 16px;
-    background: url("../assets/logo.svg") center / contain no-repeat;
-  }
+  & .ac-trigger[aria-pressed="false"] { font-size: 1.25rem; line-height: 1; }
   & .ac-trigger[aria-pressed="true"] {
     gap: 0.375rem;
     padding-inline: 0.625rem;
@@ -43,6 +37,7 @@
     font-weight: 600;
   }
   & .ac-trigger[aria-pressed="true"]::before {
+    content: "";
     width: 0.625rem;
     height: 0.625rem;
     border-radius: 2px;

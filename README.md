@@ -41,9 +41,9 @@ The [builder](build.mjs) creates a separate copy and installs the [paired-device
 
 ## Controls
 
-![The blue Tab logo beside the model picker opens the auto-send controls over the composer.](assets/composer.png)
+![The ⇥ button beside the model picker opens the auto-send controls over the composer.](assets/composer.png)
 
-Click the blue Tab logo beside the model picker. A preset starts immediately. For a custom limit, type a number or use **−** and **+**, then press **Enter** or click **Start**. The button shows how many sends remain. Click it again to stop.
+Click **⇥** beside the model picker. A preset starts immediately. For a custom limit, type a number or use **−** and **+**, then press **Enter** or click **Start**. The button shows how many sends remain. Click it again to stop.
 
 | Desktop command | What happens |
 | --- | --- |

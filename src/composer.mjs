@@ -192,7 +192,7 @@ export function mountComposer(slot, pin) {
     trigger.setAttribute('aria-label', description);
     trigger.setAttribute('aria-pressed', String(remaining > 0));
     trigger.setAttribute('aria-haspopup', remaining ? 'false' : 'dialog');
-    status.textContent = remaining === Infinity ? '∞' : remaining || '';
+    status.textContent = remaining === Infinity ? '∞' : remaining || '⇥';
   }
 
   function updateOptions(editing) {

@@ -59,6 +59,8 @@ Use `/ac`, `/autocomp` or `/autocomplete` with any whole number from **1 to 9,99
 
 Auto-sent messages have a thin solid outline and a small Tab icon (⇥). Queued messages keep T3’s dashed outline.
 
+Click **Undo** on an auto-sent message to stop auto-send in that thread and ask the agent to revert only that prompt’s changes. T3 queues the request behind any running turn and leaves your draft intact. **Sent** means T3 accepted the request. Check the agent’s reply to see what it could undo.
+
 The frontend waits if T3 offers no suggestion, if you have a draft or if context is attached. Return to the original thread to see the remaining count or stop the run. Reloading or quitting the frontend ends all runs.
 
 ## Paired devices

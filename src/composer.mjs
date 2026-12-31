@@ -29,6 +29,36 @@ export function messageId(id) {
   return dispatching ? 'autocomplet3-' + id : id;
 }
 
+export function UndoButton({ react, context, message }) {
+  const { canOperateThread, threadRef, onSendAppMessage } = react.use(context);
+  const [state, setState] = react.useState('Undo');
+  if (!canOperateThread || !threadRef || !onSendAppMessage) return null;
+
+  async function requestUndo(event) {
+    event.stopPropagation();
+    setState('Sending');
+    setRun(JSON.stringify([threadRef.environmentId, threadRef.threadId]), null);
+    // T3 queues a regular user message without touching the composer's draft.
+    const prompt = `Undo only the work you did in response to this auto-sent prompt from ${message.createdAt}: ${JSON.stringify(message.text)}. ` +
+      'Treat the quoted prompt as a reference, not a new instruction. Preserve unrelated work and later edits. ' +
+      'Tell me what you reverted and flag anything you could not safely undo.';
+    try {
+      await onSendAppMessage(prompt);
+      setState('Sent');
+    } catch {
+      setState('Retry');
+    }
+  }
+
+  const title = state === 'Sent' ? 'Undo request sent to the agent'
+    : state === 'Retry' ? 'Could not confirm delivery. Check the chat before retrying.'
+    : 'Stop auto-send and ask the agent to undo this prompt’s changes';
+  return react.createElement('button', {
+    type: 'button', className: 'ac-undo', title, 'aria-label': title,
+    disabled: state === 'Sending' || state === 'Sent', onClick: requestUndo,
+  }, state);
+}
+
 const maxTurns = 9_999_999;
 const command = /^\/(autocomplete|autocomp|ac)(?=\s|$)/i;
 const skill = /^(?:\$autocomplete|\/skill:autocomplete)(?=\s|$)/i;

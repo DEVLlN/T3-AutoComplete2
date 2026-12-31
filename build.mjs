@@ -42,6 +42,32 @@ function patchCommands(source, { scope, formRef, replace, pendingAttachments, to
     `${start}__autoCompleT3Command(${formRef}.current,${prompt}.current,${replace},${pendingAttachments},${event},${toast})??${submission.slice(start.length)}`);
 }
 
+// Both user bubble layouts already consume the timeline's scoped actions.
+// Use the same context as T3's embedded apps, independent of edit checkpoints.
+async function patchTimeline(folder, chat, moduleFile) {
+  const [, file] = onlyMatch(chat, /from"\.\/(ReadOnlyThreadTimeline-[\w-]+\.js)"/g, 'timeline module');
+  const source = await readFile(join(folder, file), 'utf8');
+  if (!source.includes('.onSendAppMessage') || !chat.includes('onSendAppMessage:')) {
+    throw Error('Unsupported T3 thread messaging.');
+  }
+  let count = 0;
+  const patched = source.replace(/\(0,([\w$]+)\.jsxs\)\(`div`,\{className:[\w$]+,"data-user-message-bubble":``,children:\[[\w$,]+/g,
+    (bubble, jsx, index) => {
+      const component = source.slice(source.lastIndexOf('function ', index), index);
+      const [, row, react, context] = onlyMatch(component,
+        /\{row:([\w$]+)(?:,note:[\w$]+)?\}=[\w$]+,[\w$]+=\(0,([\w$]+)\.use\)\(([\w$]+)\)/g,
+        'user message context');
+      count++;
+      const message = row + '.message';
+      return bubble + `,${message}.id.startsWith("autocomplet3-")&&(0,${jsx}.jsx)(__acUndo,{react:${react},context:${context},message:${message}},${message}.id)`;
+    });
+  if (count !== 2) throw Error('Unsupported T3 user message layout.');
+  const output = `import { UndoButton as __acUndo } from "./${moduleFile}";\n${patched}`;
+  const name = 'autocomplet3-timeline-' + createHash('sha256').update(output).digest('hex').slice(0, 16) + '.js';
+  await writeFile(join(folder, name), output, { flag: 'wx' });
+  return { [`/assets/${file}`]: `/assets/${name}` };
+}
+
 function patchComposer(source, moduleFile) {
   const binding = onlyMatch(source,
     /\{composerDraftTarget:[$\w]+,environmentId:([$\w]+),canOperateThread:([$\w]+),[^{}]+?routeKind:([$\w]+),[^{}]+?activeThreadId:([$\w]+),activeThread:([$\w]+),activeThreadRuns:/g,
@@ -309,6 +335,7 @@ async function build(base, output, includeSkill) {
     const worker = assets + '-background.js';
     const imports = {
       [`/assets/${chunks[0]}`]: `/assets/${patchedFile}`,
+      ...await patchTimeline(assetsPath, source, assets + '.js'),
       ...await patchRuntime(assetsPath, source, worker),
     };
     await writeFile(join(assetsPath, worker), background.replace('./composer.mjs', './' + assets + '.js'), { flag: 'wx' });

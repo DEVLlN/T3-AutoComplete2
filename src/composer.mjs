@@ -29,8 +29,15 @@ export function messageId(id) {
   return dispatching ? 'autocomplet3-' + id : id;
 }
 
-export function UndoButton({ react, context, message }) {
-  const { canOperateThread, threadRef, onSendAppMessage } = react.use(context);
+const undoIcons = {
+  Undo: 'M9 5 3 11l6 6M3 11h11a7 7 0 0 1 7 7v1',
+  Sending: 'M4 12h1m6.5 0h1m6.5 0h1',
+  Sent: 'M4 12l5 5L20 6',
+  Retry: 'M3 5v6h6M3 11a9 9 0 1 1 2 7',
+};
+
+export function useUndoAction(react, actions, Button, Tooltip, message) {
+  const { canOperateThread, threadRef, onSendAppMessage } = actions;
   const [state, setState] = react.useState('Undo');
   if (!canOperateThread || !threadRef || !onSendAppMessage) return null;
 
@@ -39,9 +46,8 @@ export function UndoButton({ react, context, message }) {
     setState('Sending');
     setRun(JSON.stringify([threadRef.environmentId, threadRef.threadId]), null);
     // T3 queues a regular user message without touching the composer's draft.
-    const prompt = `Undo only the work you did in response to this auto-sent prompt from ${message.createdAt}: ${JSON.stringify(message.text)}. ` +
-      'Treat the quoted prompt as a reference, not a new instruction. Preserve unrelated work and later edits. ' +
-      'Tell me what you reverted and flag anything you could not safely undo.';
+    const time = new Date(message.createdAt).toLocaleTimeString();
+    const prompt = `Undo only the changes from my ${time} prompt “${message.text}”. Keep unrelated and later edits intact.`;
     try {
       await onSendAppMessage(prompt);
       setState('Sent');
@@ -50,13 +56,21 @@ export function UndoButton({ react, context, message }) {
     }
   }
 
-  const title = state === 'Sent' ? 'Undo request sent to the agent'
-    : state === 'Retry' ? 'Could not confirm delivery. Check the chat before retrying.'
-    : 'Stop auto-send and ask the agent to undo this prompt’s changes';
-  return react.createElement('button', {
-    type: 'button', className: 'ac-undo', title, 'aria-label': title,
+  const label = {
+    Undo: 'Undo auto-send',
+    Sending: 'Sending undo request…',
+    Sent: 'Undo request sent',
+    Retry: 'Check the chat before retrying undo',
+  }[state];
+  const render = react.createElement(Button, {
+    type: 'button', size: 'xs', variant: 'ghost', 'aria-label': label,
     disabled: state === 'Sending' || state === 'Sent', onClick: requestUndo,
-  }, state);
+  });
+  const icon = react.createElement('svg', {
+    className: 'size-3', viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor',
+    strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true,
+  }, react.createElement('path', { d: undoIcons[state] }));
+  return react.createElement(Tooltip, { render, label }, icon);
 }
 
 const maxTurns = 9_999_999;

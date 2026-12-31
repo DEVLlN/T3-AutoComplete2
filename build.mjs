@@ -42,27 +42,37 @@ function patchCommands(source, { scope, formRef, replace, pendingAttachments, to
     `${start}__autoCompleT3Command(${formRef}.current,${prompt}.current,${replace},${pendingAttachments},${event},${toast})??${submission.slice(start.length)}`);
 }
 
-// Both user bubble layouts already consume the timeline's scoped actions.
-// Use the same context as T3's embedded apps, independent of edit checkpoints.
+// Reuse the native message action button, tooltip and scoped send callback.
 async function patchTimeline(folder, chat, moduleFile) {
   const [, file] = onlyMatch(chat, /from"\.\/(ReadOnlyThreadTimeline-[\w-]+\.js)"/g, 'timeline module');
   const source = await readFile(join(folder, file), 'utf8');
   if (!source.includes('.onSendAppMessage') || !chat.includes('onSendAppMessage:')) {
     throw Error('Unsupported T3 thread messaging.');
   }
+  const edit = onlyMatch(source, /\$_tree:`Edit from here`/g, 'timeline edit action');
+  const component = source.slice(source.lastIndexOf('function ', edit.index), source.indexOf('}var ', edit.index));
+  const [, react, context] = onlyMatch(component,
+    /\{turnCount:[\w$]+,messageId:[\w$]+\}=[\w$]+,[\w$]+=\(0,([\w$]+)\.use\)\(([\w$]+)\)/g, 'timeline context');
+  const [, button] = onlyMatch(component,
+    /\.jsx\)\(([\w$]+),\{type:`button`,size:`xs`,variant:`ghost`/g, 'message action button');
+  const [, tooltip] = onlyMatch(component,
+    /\.jsx\)\(([\w$]+),\{render:[\w$]+,label:[\w$]+,children:/g, 'message action tooltip');
+
+  // Both timeline layouts render this slot even without an edit checkpoint.
   let count = 0;
-  const patched = source.replace(/\(0,([\w$]+)\.jsxs\)\(`div`,\{className:[\w$]+,"data-user-message-bubble":``,children:\[[\w$,]+/g,
-    (bubble, jsx, index) => {
-      const component = source.slice(source.lastIndexOf('function ', index), index);
-      const [, row, react, context] = onlyMatch(component,
-        /\{row:([\w$]+)(?:,note:[\w$]+)?\}=[\w$]+,[\w$]+=\(0,([\w$]+)\.use\)\(([\w$]+)\)/g,
-        'user message context');
+  const patched = source.replace(/typeof ([\w$]+)==`number`&&\(0,([\w$]+)\.jsx\)\([\w$]+,\{turnCount:\1,messageId:([\w$]+)\.message\.id\}\)/g,
+    (original, turns, jsx, row) => {
       count++;
       const message = row + '.message';
-      return bubble + `,${message}.id.startsWith("autocomplet3-")&&(0,${jsx}.jsx)(__acUndo,{react:${react},context:${context},message:${message}},${message}.id)`;
+      const undo = `(0,${jsx}.jsx)(__acUndo,{message:${message}},${message}.id)`;
+      return `${message}.id.startsWith("autocomplet3-")?(0,${jsx}.jsxs)(${jsx}.Fragment,{children:[${undo},${original}]}):${original}`;
     });
-  if (count !== 2) throw Error('Unsupported T3 user message layout.');
-  const output = `import { UndoButton as __acUndo } from "./${moduleFile}";\n${patched}`;
+  if (count !== 2) throw Error('Unsupported T3 user message actions.');
+  const output = `import { useUndoAction as __acAction } from "./${moduleFile}";
+function __acUndo({message}) {
+  return __acAction(${react}, ${react}.use(${context}), ${button}, ${tooltip}, message);
+}
+${patched}`;
   const name = 'autocomplet3-timeline-' + createHash('sha256').update(output).digest('hex').slice(0, 16) + '.js';
   await writeFile(join(folder, name), output, { flag: 'wx' });
   return { [`/assets/${file}`]: `/assets/${name}` };

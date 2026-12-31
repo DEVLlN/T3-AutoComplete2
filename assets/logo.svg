@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 112" fill="none">
+  <title>T3 AutoComplete²</title>
+  <defs>
+    <linearGradient id="cobalt" gradientUnits="userSpaceOnUse" x1="4" y1="20" x2="48" y2="102">
+      <stop stop-color="#c3fdff"/>
+      <stop offset=".25" stop-color="#459eff"/>
+      <stop offset=".5" stop-color="#1854fc"/>
+      <stop offset=".75" stop-color="#1027bc"/>
+      <stop offset="1" stop-color="#5289ff"/>
+    </linearGradient>
+    <linearGradient id="ice" gradientUnits="userSpaceOnUse" x1="4" y1="27" x2="48" y2="109">
+      <stop stop-color="#fff"/>
+      <stop offset=".25" stop-color="#d7eeff"/>
+      <stop offset=".5" stop-color="#9cc6ff"/>
+      <stop offset=".75" stop-color="#4589ff"/>
+      <stop offset="1" stop-color="#294dff"/>
+    </linearGradient>
+    <linearGradient id="edge" gradientUnits="userSpaceOnUse" x1="42" y1="64" x2="45" y2="98">
+      <stop stop-color="#c6f6ff" stop-opacity=".4"/>
+      <stop offset="1" stop-color="#e0fbff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="square" x2="1" y2="1">
+      <stop stop-color="#cdfbff"/>
+      <stop offset=".5" stop-color="#61caff"/>
+      <stop offset="1" stop-color="#3c7cff"/>
+    </linearGradient>
+    <path id="tab" d="M13 24h20q6 0 10 5l18 24q5 7-1 13L29 97q-4 4-10 4H0l35-38q3-3 0-7Z"/>
+    <clipPath id="cut"><use href="#tab"/></clipPath>
+    <path id="fold" clip-path="url(#cut)" fill="url(#edge)" d="M0 91 61 53 80 105H0Z"/>
+  </defs>
+  <use href="#tab" fill="url(#cobalt)"/>
+  <use href="#fold"/>
+  <g transform="translate(40)">
+    <use href="#tab" fill="url(#ice)"/>
+    <use href="#fold"/>
+  </g>
+  <rect x="99" y="8" width="23" height="23" rx="5" fill="url(#square)"/>
+</svg>

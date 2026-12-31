@@ -1,38 +1,28 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 112" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 148 108" fill="none" role="img" aria-label="T3 AutoComplete²">
   <title>T3 AutoComplete²</title>
   <defs>
-    <linearGradient id="cobalt" gradientUnits="userSpaceOnUse" x1="4" y1="20" x2="48" y2="102">
-      <stop stop-color="#c3fdff"/>
-      <stop offset=".25" stop-color="#459eff"/>
-      <stop offset=".5" stop-color="#1854fc"/>
-      <stop offset=".75" stop-color="#1027bc"/>
-      <stop offset="1" stop-color="#5289ff"/>
+    <linearGradient id="shaft" x1="1" y1="46" x2="80" y2="63" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#2960FF"/><stop offset=".47" stop-color="#52AEFF"/><stop offset="1" stop-color="#ACE9FF"/>
     </linearGradient>
-    <linearGradient id="ice" gradientUnits="userSpaceOnUse" x1="4" y1="27" x2="48" y2="109">
-      <stop stop-color="#fff"/>
-      <stop offset=".25" stop-color="#d7eeff"/>
-      <stop offset=".5" stop-color="#9cc6ff"/>
-      <stop offset=".75" stop-color="#4589ff"/>
-      <stop offset="1" stop-color="#294dff"/>
+    <linearGradient id="lower" x1="82" y1="44" x2="58" y2="103" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#102FA9"/><stop offset=".46" stop-color="#215CFF"/><stop offset="1" stop-color="#42B8FF"/>
     </linearGradient>
-    <linearGradient id="edge" gradientUnits="userSpaceOnUse" x1="42" y1="64" x2="45" y2="98">
-      <stop stop-color="#c6f6ff" stop-opacity=".4"/>
-      <stop offset="1" stop-color="#e0fbff" stop-opacity="0"/>
+    <linearGradient id="upper" x1="44" y1="13" x2="93" y2="60" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#C1E6FF"/><stop offset=".47" stop-color="#A2DAFF"/><stop offset="1" stop-color="#598AFF"/>
     </linearGradient>
-    <linearGradient id="square" x2="1" y2="1">
-      <stop stop-color="#cdfbff"/>
-      <stop offset=".5" stop-color="#61caff"/>
-      <stop offset="1" stop-color="#3c7cff"/>
+    <linearGradient id="rail" x1="119" y1="14" x2="119" y2="99" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#82C9FF"/><stop offset=".45" stop-color="#428DFF"/><stop offset="1" stop-color="#254FFF"/>
     </linearGradient>
-    <path id="tab" d="M13 24h20q6 0 10 5l18 24q5 7-1 13L29 97q-4 4-10 4H0l35-38q3-3 0-7Z"/>
-    <clipPath id="cut"><use href="#tab"/></clipPath>
-    <path id="fold" clip-path="url(#cut)" fill="url(#edge)" d="M0 91 61 53 80 105H0Z"/>
+    <linearGradient id="power" x1="135" y1="2" x2="146" y2="15" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#CDECFF"/><stop offset=".55" stop-color="#A9E7FF"/><stop offset="1" stop-color="#368DFF"/>
+    </linearGradient>
   </defs>
-  <use href="#tab" fill="url(#cobalt)"/>
-  <use href="#fold"/>
-  <g transform="translate(40)">
-    <use href="#tab" fill="url(#ice)"/>
-    <use href="#fold"/>
+  <g id="arrow">
+    <path fill="url(#lower)" d="M74 55.5 99 52Q103 55.5 99 59L64 94Q61 97 56 97H33L65 65Z"/>
+    <path fill="url(#shaft)" d="M3 61V50Q3 45 8 45H76L92 55.5 63.5 66H8Q3 66 3 61Z"/>
+    <path fill="#123FBA" opacity=".45" d="M42 45H67L74 55.5Z"/>
+    <path fill="url(#upper)" d="M33 14H56Q61 14 64 17L99 52Q103 55.5 99 59L92 66H63.5L74 55.5Z"/>
   </g>
-  <rect x="99" y="8" width="23" height="23" rx="5" fill="url(#square)"/>
+  <rect id="tab-stop" x="111" y="14" width="17" height="83" rx="5" fill="url(#rail)"/>
+  <rect id="square" x="134" y="1" width="14" height="14" rx="4" fill="url(#power)"/>
 </svg>

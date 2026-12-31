@@ -48,11 +48,11 @@ Click **⇥** beside the model picker. A preset starts immediately. For a custom
 | Desktop command | What happens |
 | --- | --- |
 | `/autocomplete` | Opens the picker or stops an active run |
-| `/ac 2` | Sends the next two suggestions |
+| `/ac N` | Auto-sends for N turns |
 | `/ac inf` | Continues until you stop it |
 | `/ac stop` | Prevents further automatic sends |
 
-Use `/ac`, `/autocomp` or `/autocomplete` with any whole number from **1 to 9,999,999**. Unlimited also accepts `infinite`, `infinity`, `unlimited` and `∞`.
+Replace `N` with a whole number from **1 to 9,999,999**. You can also use `/autocomp` or `/autocomplete` in place of `/ac`. Unlimited also accepts `infinite`, `infinity`, `unlimited` and `∞`.
 
 > [!IMPORTANT]
 > A visible suggestion can send immediately. Each send starts a normal provider turn and can use credits or trigger tools under the thread’s current permissions. Stopping auto-send leaves the current reply running.
@@ -65,11 +65,13 @@ The frontend waits if T3 offers no suggestion, if you have a draft or if context
 
 ## Paired devices
 
-Keep **one desktop window** running T3 AutoComplete², awake and connected. On your paired device, open the thread you want to control. The desktop can show a different chat. Select **/skill:autocomplete** and enter a count, or type a command directly.
+Keep **one desktop window** running T3 AutoComplete², awake and connected. On your paired device, open the thread you want to control. The desktop can show a different chat.
+
+Select **/skill:autocomplete** and enter a turn count, or type a command below. Replace `N` with a whole number from **1 to 9,999,999**.
 
 | Paired command | Action |
 | --- | --- |
-| `$autocomplete 2` | Send two suggestions |
+| `$autocomplete N` | Auto-send for N turns |
 | `$autocomplete inf` | Run until stopped |
 | `$autocomplete stop` | Stop automatic sends |
 

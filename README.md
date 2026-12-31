@@ -10,7 +10,7 @@
 **T3 AutoComplete² sends T3 Code’s Tab suggestions for you.** Type `/ac 2` to send the next two suggestions and leave the third for you. Choose a different limit or let it run until you stop it.
 
 <p align="center">
-  <img src="assets/demo.webp" width="560" alt="Two suggested prompts are sent and marked with a Tab icon. The third stays in the composer.">
+  <img src="assets/demo.webp" width="560" alt="T3 sends two suggestions and leaves the third in the composer. Choosing Undo on the first message asks the agent to revert only the spacing change.">
 </p>
 
 Switch chats while a run continues in its original thread. The custom frontend uses T3’s suggestions, provider, permissions and billing. No separate server, API key or background service is required.

@@ -139,10 +139,6 @@ export function mountComposer(slot, pin) {
   slot.className = 'autocomplet3-controls';
   slot.innerHTML = `
     <button type="button" class="ac-trigger">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-           stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="m16 2 4 4-4 4M4 11V10a4 4 0 0 1 4-4h12M8 22l-4-4 4-4m12-1v1a4 4 0 0 1-4 4H4"/>
-      </svg>
       <span role="status"></span>
     </button>
     <div popover="auto" role="dialog" aria-label="Auto-send"

@@ -28,6 +28,12 @@
   }
 
   & .ac-trigger { anchor-name: --ac-trigger; height: 1.75rem; }
+  & .ac-trigger::before {
+    content: "";
+    width: 20px;
+    height: 16px;
+    background: url("../assets/logo.svg") center / contain no-repeat;
+  }
   & .ac-trigger[aria-pressed="true"] {
     gap: 0.375rem;
     padding-inline: 0.625rem;
@@ -36,9 +42,7 @@
     color: color-mix(in srgb, var(--primary) 65%, var(--foreground));
     font-weight: 600;
   }
-  & .ac-trigger[aria-pressed="true"] svg { display: none; }
   & .ac-trigger[aria-pressed="true"]::before {
-    content: "";
     width: 0.625rem;
     height: 0.625rem;
     border-radius: 2px;

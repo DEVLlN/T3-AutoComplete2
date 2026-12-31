@@ -296,11 +296,13 @@ async function build(base, output, includeSkill) {
       throw Error('Select the original frontend to build a new copy.');
     }
     const [head] = onlyMatch(html, /<head(?:\s[^>]*)?>/gi, 'document head');
-    const [script, style, background] = await Promise.all([
+    const [script, css, background, logo] = await Promise.all([
       readFile(new URL('./src/composer.mjs', import.meta.url)),
-      readFile(new URL('./src/composer.css', import.meta.url)),
+      readFile(new URL('./src/composer.css', import.meta.url), 'utf8'),
       readFile(new URL('./src/background.mjs', import.meta.url), 'utf8'),
+      readFile(new URL('./assets/logo.svg', import.meta.url)),
     ]);
+    const style = css.replace('../assets/logo.svg', `data:image/svg+xml;base64,${logo.toString('base64')}`);
     // Electron can reuse a module across frontend switches at the same t3code:// origin.
     // Redirect all static and dynamic imports before T3 loads its first module.
     const assets = 'autocomplet3-squared-' + createHash('sha256').update(script).update(style).update(background).digest('hex').slice(0, 16);

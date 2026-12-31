@@ -7,13 +7,15 @@
   <a href="docs/compatibility.md">Compatibility &amp; troubleshooting</a>
 </p>
 
-**T3 AutoComplete² sends T3 Code’s Tab suggestions for you.** Type `/ac 2` to send the next two suggestions and leave the third for you. Choose a different limit or let it run until you stop it.
+**T3 AutoComplete² is a custom frontend for T3 Code that sends Tab suggestions for you.** You can build it from T3’s bundled frontend or add it to a copy of another [compatible custom frontend](docs/compatibility.md#tested-versions).
+
+Type `/ac 2` to send the next two suggestions and leave the third for you. Choose a different limit or let it run until you stop it.
 
 <p align="center">
   <img src="assets/demo.webp" width="560" alt="T3 sends two suggestions and leaves the third in the composer. Choosing Undo on the first message asks the agent to revert only the spacing change.">
 </p>
 
-Switch chats while a run continues in its original thread. The custom frontend uses T3’s suggestions, provider, permissions and billing. No separate server, API key or background service is required.
+Switch chats while a run continues in its original thread. AutoComplete² uses T3’s suggestions, provider, permissions and billing. No separate server, API key or background service is required.
 
 ## Install
 
@@ -27,7 +29,9 @@ node build.mjs "/Applications/T3 Code.app/Contents/Resources/app.asar" ./dist
 
 Use the exact name of your installed app. On Windows or Linux, pass the path to `resources/app.asar` and keep `app.asar.unpacked` beside it.
 
-**Existing custom frontend**, including T3DotCode
+**Existing custom frontend**
+
+Point the builder at the built frontend folder containing `index.html`. It must use T3’s native composer, Tab suggestions, thread data and Send controls.
 
 ```sh
 node build.mjs "/path/to/Frontend" ./dist

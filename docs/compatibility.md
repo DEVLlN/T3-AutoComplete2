@@ -8,7 +8,7 @@
 | --- | --- |
 | T3 Nightly `0.1.16-nightly.20261211.6081` | Fixed counts and unlimited runs with Codex and GPT-6.3 Astra. A paired web client started a two-send run and disconnected before both sends. A stop command also worked during a reply. |
 | T3 Nightly `0.1.19-nightly.20261227.6898` | Frontend build |
-| T3DotCode `v1.8.0` for that Nightly | Composer patch against the custom frontend |
+| Custom frontend based on T3 Nightly `0.1.19-nightly.20261227.6898` | Composer patch applied to a separate copy |
 
 For background sends, Nightly 0.1.16 was checked with an isolated, read-only client using simulated commands and suggestions. Sends were intercepted before provider dispatch. The live provider checks above covered the original foreground behavior.
 
